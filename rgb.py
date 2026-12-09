@@ -111,6 +111,10 @@ class Corsair:
                 self.erreur = f"iCUE : {err} (active le SDK dans les réglages d'iCUE)"
                 log.info("RGB Corsair : %s", self.erreur)
                 return
+            try:
+                self._sdk.set_layer_priority(200)       # au-dessus de MSI Center (LEDKeeper2), qui parle aussi à iCUE
+            except Exception:
+                pass
             self.appareils = []
             for d in devs:
                 leds, e2 = self._sdk.get_led_positions(d.device_id)
