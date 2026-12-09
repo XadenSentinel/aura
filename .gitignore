@@ -1,0 +1,9 @@
+__pycache__/
+*.log
+tableau.json
+volets.json
+ile.json
+etat_sauvegarde.json
+config.sauvegarde.json
+maj_faite.json
+ancienne_version/

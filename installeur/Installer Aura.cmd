@@ -1,0 +1,5 @@
+@echo off
+title Installation d'Aura
+cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer.ps1"
+pause

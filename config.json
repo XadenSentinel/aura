@@ -1,0 +1,92 @@
+{
+  "_aide": "Modifie ce fichier et enregistre : Aura se met à jour tout seul. Les chemins peuvent utiliser %LOCALAPPDATA%, %APPDATA%, %PROGRAMFILES%, %PROGRAMFILES(X86)%, %WINDIR%. Pour 'exe' tu peux mettre une liste : le premier qui existe est utilisé. Une appli pas installée est simplement ignorée.",
+  "reglages": {
+    "taille_icones": 36,
+    "grossissement": 1.25,
+    "effet_loupe_voisines": 0.3,
+    "espacement": 12,
+    "marge_bas": 12,
+    "rayon_coins": 24,
+    "flou": "aucun",
+    "couleur_verre": "#1A1D26",
+    "opacite_verre": 0.72,
+    "masquage_auto": true,
+    "bouton_demarrer": true,
+    "dock_sur_tous_les_ecrans": true,
+    "reflet": 0.12,
+    "matiere": "marbre",
+    "cacher_en_plein_ecran": true,
+    "afficher_point_appli_ouverte": true,
+    "touche_windows_ouvre_aura": true,
+    "lancer_au_demarrage": true,
+    "afficher_heure": true,
+    "afficher_musique": true,
+    "afficher_son_reseau": true,
+    "pastilles_notifications": true,
+    "bulles_notifications": true,
+    "accueil_tous_les_ecrans": true
+  },
+  "_aide_reglages": "grossissement : 1.0 = rien, 1.25 = iOS, 1.5 = gros. effet_loupe_voisines : 0 = seule l'icône survolée grossit, 1 = les voisines aussi. flou : 'aucun' (conseillé), 'acrylic' ou 'flou' (expérimental, peut faire des coins noirs). masquage_auto : true = le dock se cache et ressort quand la souris touche le bas de l'écran (les fenêtres prennent alors tout l'écran). bouton_demarrer : le logo Windows à gauche. opacite_verre : 0 = verre transparent, 1 = opaque. reflet : force du dégradé brillant.",
+  "applis_epinglees": [
+    {
+      "nom": "Explorateur",
+      "exe": "%WINDIR%\\explorer.exe",
+      "processus": "explorer.exe",
+      "classe_fenetre": "CabinetWClass"
+    },
+    {
+      "nom": "Navigateur",
+      "exe": [
+        "%PROGRAMFILES%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe",
+        "%PROGRAMFILES%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+        "%PROGRAMFILES%\\Mozilla Firefox\\firefox.exe",
+        "%PROGRAMFILES%\\Opera GX\\opera.exe",
+        "%LOCALAPPDATA%\\Programs\\Opera GX\\opera.exe",
+        "%PROGRAMFILES(X86)%\\Microsoft\\Edge\\Application\\msedge.exe"
+      ]
+    },
+    {
+      "nom": "Discord",
+      "exe": "%LOCALAPPDATA%\\Discord\\Update.exe",
+      "arguments": [
+        "--processStart",
+        "Discord.exe"
+      ],
+      "processus": "Discord.exe",
+      "icone": "%LOCALAPPDATA%\\Discord\\app.ico"
+    },
+    {
+      "nom": "Steam",
+      "exe": "%PROGRAMFILES(X86)%\\Steam\\steam.exe",
+      "processus": "steam.exe"
+    },
+    {
+      "nom": "OBS Studio",
+      "exe": "%PROGRAMFILES%\\obs-studio\\bin\\64bit\\obs64.exe",
+      "processus": "obs64.exe"
+    },
+    {
+      "nom": "Spotify",
+      "exe": "%APPDATA%\\Spotify\\Spotify.exe",
+      "processus": "Spotify.exe"
+    },
+    {
+      "nom": "VS Code",
+      "exe": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "processus": "Code.exe"
+    }
+  ],
+  "processus_ignores": [
+    "TextInputHost.exe",
+    "ShellExperienceHost.exe",
+    "StartMenuExperienceHost.exe",
+    "SearchHost.exe",
+    "LockApp.exe",
+    "SystemSettingsBroker.exe"
+  ],
+  "modules": {
+    "dock": true
+  },
+  "_aide_infos": "afficher_heure / afficher_musique / afficher_son_reseau / pastilles_notifications : true ou false pour montrer ou cacher l'heure, le mini-lecteur, les icônes son + réseau, et les pastilles rouges de messages non lus."
+}
