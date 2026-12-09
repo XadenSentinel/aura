@@ -25,6 +25,13 @@ FICHIER_VU = os.path.join(DOSSIER, "version_vue.txt")
 
 # (icône Segoe Fluent, lettre de secours, titre, texte)
 NOUVEAUTES = {
+    "3.0.2": [
+        (chr(0xE8EA), "L", "Télécommande iPhone réparée",
+         "La page téléphone ne se fige plus : la barre du bas répond toujours, double appui pour lancer un jeu, "
+         "et ton téléphone reste relié (plus de code à retaper)."),
+        (chr(0xE895), "M", "Mises à jour plus rapides",
+         "Le bouton « Mettre à jour » voit une nouvelle version dès sa sortie."),
+    ],
     "3.0.1": [
         (chr(0xE895), "M", "Bouton « Mettre à jour »",
          "Clic droit sur le dock (ou Réglages → Système) → « Mettre à jour Aura » : "
