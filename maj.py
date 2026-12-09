@@ -31,6 +31,7 @@ log = logging.getLogger("aura")
 DEPOT = "XadenSentinel/aura"
 BRANCHE = "main"
 VERSION_EN_LIGNE = f"https://raw.githubusercontent.com/{DEPOT}/{BRANCHE}/version.txt"
+VERSION_API = f"https://api.github.com/repos/{DEPOT}/contents/version.txt?ref={BRANCHE}"
 ZIP_EN_LIGNE = f"https://github.com/{DEPOT}/archive/refs/heads/{BRANCHE}.zip"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_VERSION = os.path.join(DOSSIER, "version.txt")
@@ -72,9 +73,13 @@ def _telecharger(url, accept="application/vnd.github+json", limite=None):
 
 def lire_derniere():
     """{"version", "zip"} de la version publiée : version.txt de la branche main du dépôt."""
-    import time
-    # ?t=… : contourne le cache de GitHub (sinon on peut lire l'ancienne version pendant 5 min)
-    version = _telecharger(f"{VERSION_EN_LIGNE}?t={int(time.time())}", accept="text/plain", limite=64).decode("utf-8", "replace").strip()
+    # D'abord l'API GitHub (toujours fraîche) ; raw.githubusercontent garde l'ancienne version
+    # en cache jusqu'à 5 min, on ne s'en sert qu'en secours.
+    try:
+        brut = _telecharger(VERSION_API, accept="application/vnd.github.raw", limite=64)
+    except Exception:
+        brut = _telecharger(VERSION_EN_LIGNE, accept="text/plain", limite=64)
+    version = brut.decode("utf-8", "replace").strip()
     if not version or not version[0].isdigit():
         raise ValueError("version.txt illisible")
     return {"version": version, "zip": ZIP_EN_LIGNE}
