@@ -229,7 +229,8 @@ class Ile(QWidget):
             items.append((ROUGE, "REC " + rec))
         if self.mode_jeu and self.stats:
             st = self.stats
-            t = f"CPU {round(st['cpu'] * 100)} %"
+            t = f"{st['fps']} FPS  ·  " if st.get("fps") else ""
+            t += f"CPU {round(st['cpu'] * 100)} %"
             if st.get("gpu") is not None:
                 t += f"  ·  GPU {round(st['gpu'] * 100)} %  ·  {st['temp']}°"
             items.append((VIOLET, t))
@@ -1091,12 +1092,14 @@ class Ile(QWidget):
         lignes = [("CPU", f"{round(st['cpu'] * 100)} %" if "cpu" in st else "–"),
                   ("RAM", f"{round(st['ram'] * 100)} %" if "ram" in st else "–"),
                   ("GPU", f"{round(st['gpu'] * 100)} %" if st.get("gpu") is not None else "–"),
-                  ("Temp. GPU", f"{st['temp']} °C" if st.get("temp") is not None else "–")]
+                  ("Temp. GPU", f"{st['temp']} °C" if st.get("temp") is not None else "–"),
+                  ("FPS", str(st["fps"]) if st.get("fps") else
+                   {"absent": "PresentMon ?", "droits": "droits ?"}.get(st.get("fps_etat"), "–"))]
         x = c.left() + 220
         for k, (nom, val) in enumerate(lignes):
-            yy = c.top() + 14 + k * 22
-            texte(p, QRectF(x, yy, 90, 20), nom, police(12.5), GRIS)
-            texte(p, QRectF(x + 90, yy, c.right() - pad - x - 90, 20), val, police(13, True), BLANC,
+            yy = c.top() + 8 + k * 18
+            texte(p, QRectF(x, yy, 90, 18), nom, police(12), GRIS)
+            texte(p, QRectF(x + 90, yy, c.right() - pad - x - 90, 18), val, police(12.5, True), BLANC,
                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
     def _page_discord(self, p, c):
@@ -1421,6 +1424,9 @@ class DynamicIsland:
     def basculer_mode_jeu(self):
         self.noyau.mode_jeu = not self.noyau.mode_jeu
         log.info("Mode jeu %s.", "activé" if self.noyau.mode_jeu else "désactivé")
+        f = self.noyau.services.get("fps")
+        if f is not None:
+            f.verifier()
         self.ile.stats = self.lire_stats()
         self.ile._regler_tic()
         self.ile.update()
@@ -1447,6 +1453,9 @@ class DynamicIsland:
         st["temp"] = g["temp"] if g else None
         if "cpu" not in st:
             st["cpu"] = 0.0
+        f = self.noyau.services.get("fps")
+        st["fps"] = f.fps if f is not None else None
+        st["fps_etat"] = f.etat if f is not None else None
         return st
 
     def _plein_ecran(self, ecran):

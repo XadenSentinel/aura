@@ -89,6 +89,7 @@ SECTIONS = [
         ("bascule", "dynamic_island", "Dynamic Island", "Le petit rond en haut de l'écran"),
         ("bascule", "ile_reactions", "Réactions automatiques", "Nouveau morceau, volume, capture…"),
         ("bascule", "ile_notifications", "Notifications dans l'île", "Sinon : bulles en haut à droite"),
+        ("bascule", "fps", "FPS en mode jeu", "Lus par PresentMon, sans toucher au jeu (anti-triche OK)"),
         ("bascule", "ile_touches_volume", "Touches volume du clavier", "Affiche le volume dans l'île"),
     ]),
     ("notifs", "Notifications", "", [
