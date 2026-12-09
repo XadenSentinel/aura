@@ -33,9 +33,9 @@ import threading
 import time
 import urllib.parse
 
-from PySide6.QtCore import (QEasingCurve, QObject, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal)
+from PySide6.QtCore import (QEasingCurve, QObject, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal)
 from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QGuiApplication, QIcon, QLinearGradient, QPainter,
-                           QPainterPath, QPen, QPixmap, QRadialGradient)
+                           QPainterPath, QPen, QPixmap, QRadialGradient, QRegion)
 from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QWidget
 
 import theme
@@ -527,6 +527,8 @@ class Accueil(QWidget):
         self._defil_max = 0.0
         self._fond = None
         self._fondus = None
+        self._scene = None
+        self._sale = QRegion()
         self.k = 1.0
 
         self.web = QLineEdit(self)
@@ -562,14 +564,14 @@ class Accueil(QWidget):
             self._lueur.start()
         elif not oui and self._lueur.isActive():
             self._lueur.stop()
-            self.update()
+            QWidget.update(self)
 
     def _lueur_avance(self):
         t = accueil_plus.maintenant() - self._t0
         r = accueil_plus.rect_lueur(t, self.width(), self.height())
         zone = r if self._r_lueur is None else r.united(self._r_lueur)
         self._r_lueur = r
-        self.update(zone.toAlignedRect().intersected(self.rect()))
+        QWidget.update(self, zone.toAlignedRect().intersected(self.rect()))      # la scène reste propre
 
     # ------------------------------------------------------------------ placement
     def installer(self):
@@ -914,6 +916,10 @@ class Accueil(QWidget):
     def resizeEvent(self, _e):
         self._fond = None
 
+    def showEvent(self, e):
+        self._sale = QRegion(self.rect())
+        super().showEvent(e)
+
     # ------------------------------------------------------------------ dessin
     def _construire_fond(self):
         """Marbre noir plein écran + voile + vignette : dessinés une seule fois puis gardés."""
@@ -970,14 +976,52 @@ class Accueil(QWidget):
         QTimer.singleShot(0, self.gestion.liberer_image_fond)
         return pm
 
+    # ------------------------------------------------------------------ « scène » gardée en mémoire
+    # Tout le contenu de l'accueil est peint UNE fois dans une image (la scène). Ensuite :
+    #   • revenir au bureau = recopier la scène (rien n'est recalculé) ;
+    #   • le reflet animé = recopier la scène + poser le reflet (pas de redessin des icônes/textes) ;
+    #   • seule la partie qui change vraiment (heure, perfs, survol) est repeinte dans la scène.
+    def update(self, *args):
+        if not args:
+            zone = QRegion(self.rect())
+        elif len(args) == 1:
+            a = args[0]
+            zone = a if isinstance(a, QRegion) else QRegion(a.toAlignedRect() if isinstance(a, QRectF) else a)
+        else:
+            zone = QRegion(*args)
+        self._sale = self._sale.united(zone)
+        super().update(*args)
+
     def paintEvent(self, event):
+        dpr = self.devicePixelRatioF()
+        taille = QSize(max(1, round(self.width() * dpr)), max(1, round(self.height() * dpr)))
+        if self._scene is None or self._scene.size() != taille:
+            self._scene = QPixmap(taille)
+            self._scene.setDevicePixelRatio(dpr)
+            self._sale = QRegion(self.rect())
         if self._fond is None:
             self._fond = self._construire_fond()
+            self._sale = QRegion(self.rect())
+        if not self._sale.isEmpty():
+            q = QPainter(self._scene)
+            q.setClipRegion(self._sale)
+            self._peindre_contenu(q, QRectF(self._sale.boundingRect()), dpr)
+            q.end()
+            self._sale = QRegion()
         p = QPainter(self)
+        er = QRectF(event.rect())
+        p.drawPixmap(er, self._scene, QRectF(er.left() * dpr, er.top() * dpr, er.width() * dpr, er.height() * dpr))
+        if self._glisse is not None:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            self._dessiner_fantome(p)
+        if self._lueur.isActive():
+            accueil_plus.lueur(p, accueil_plus.maintenant() - self._t0, self.width(), self.height(), dpr)
+        p.end()
+
+    def _peindre_contenu(self, p, er, dpr):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        dpr = self.devicePixelRatioF()
-        er = QRectF(event.rect())
         p.drawPixmap(er, self._fond, QRectF(er.left() * dpr, er.top() * dpr, er.width() * dpr, er.height() * dpr))
         if er.intersects(self._col_gauche()):
             self._dessiner_heure(p)
@@ -985,7 +1029,7 @@ class Accueil(QWidget):
         if er.intersects(self._col_milieu()):
             self._dessiner_titre(p)
             p.save()
-            p.setClipRect(self._zone_grille().adjusted(-20, -6, 20, 6))
+            p.setClipRect(self._zone_grille().adjusted(-20, -6, 20, 6), Qt.ClipOperation.IntersectClip)
             self._dessiner_grille(p)
             p.restore()
             for r, bande in self._fondus or []:
@@ -994,11 +1038,6 @@ class Accueil(QWidget):
             self._dessiner_barre_defil(p)
         if er.intersects(self._col_droite()):
             self._dessiner_droite(p)
-        if self._glisse is not None:
-            self._dessiner_fantome(p)
-        if self._lueur.isActive():
-            accueil_plus.lueur(p, accueil_plus.maintenant() - self._t0, self.width(), self.height())
-        p.end()
 
     def _dessiner_heure(self, p):
         k = self.k
@@ -1050,7 +1089,7 @@ class Accueil(QWidget):
             forme.addRoundedRect(poch, 7 * k, 7 * k)
             if pm is not None:
                 p.save()
-                p.setClipPath(forme)
+                p.setClipPath(forme, Qt.ClipOperation.IntersectClip)
                 p.drawPixmap(poch, pm, QRectF(pm.rect()))
                 p.restore()
             else:
@@ -1234,7 +1273,7 @@ class Accueil(QWidget):
                 img = os.path.splitext(f["chemin"])[1].lower() in accueil_plus.IMAGES
                 if img:                                         # photo : elle remplit la tuile
                     p.save()
-                    p.setClipPath(forme)
+                    p.setClipPath(forme, Qt.ClipOperation.IntersectClip)
                     kk = max(cote / max(1, w), cote / max(1, h))
                     p.drawPixmap(QRectF(tuile.center().x() - w * kk / 2, tuile.center().y() - h * kk / 2, w * kk, h * kk),
                                  pm, QRectF(pm.rect()))
@@ -1258,7 +1297,7 @@ class Accueil(QWidget):
         jaquette = self.gestion.jaquette(i, self.devicePixelRatioF(), int(tuile.width()))
         if jaquette is not None:
             p.save()
-            p.setClipPath(forme)
+            p.setClipPath(forme, Qt.ClipOperation.IntersectClip)
             p.drawPixmap(tuile, jaquette, QRectF(jaquette.rect()))
             p.restore()
             if survol:
@@ -1615,7 +1654,12 @@ class TableauDeBord(QObject):
             f.animer(anime)
         if self.surveillance is None:
             return
-        self.surveillance.activer(visible)
+        if visible and not getattr(self, "_surv_active", False):
+            # on laisse l'accueil réapparaître d'abord, les mesures reprennent juste après
+            QTimer.singleShot(700, lambda: self.surveillance.activer(self.accueil_visible()))
+        elif not visible:
+            self.surveillance.activer(False)
+        self._surv_active = visible
 
     def accueil_visible(self):
         """Vrai si on voit l'accueil : il est au premier plan, ou aucune fenêtre ne le recouvre."""

@@ -215,11 +215,24 @@ def rect_lueur(t, w, h):
     return QRectF(cx - taille / 2, cy - taille / 2, taille, taille)
 
 
-def lueur(p, t, w, h):
+_tache_prete = {}
+
+
+def lueur(p, t, w, h, dpr=1.0):
+    """Pose le reflet. La tache est agrandie UNE fois à la bonne taille (ensuite : simple copie, pas de mise à l'échelle)."""
     r = rect_lueur(t, w, h)
+    cle = (int(r.width()), round(dpr, 2))
+    pm = _tache_prete.get(cle)
+    if pm is None:
+        _tache_prete.clear()
+        cote = max(1, int(r.width() * dpr * 0.5))                 # moitié de la résolution : flou de toute façon
+        pm = _tache_lumiere().scaled(cote, cote, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
+        _tache_prete[cle] = pm
     p.save()
     p.setOpacity(0.16 if theme.clair() else 0.075)
-    p.drawPixmap(r, _tache_lumiere(), QRectF(0, 0, 128, 128))
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+    p.drawPixmap(r, pm, QRectF(pm.rect()))
     p.restore()
 
 

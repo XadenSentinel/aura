@@ -1527,6 +1527,22 @@ def traverser_souris(hwnd, oui):
         user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nouveau)
 
 
+class _MEMSTATEX(ctypes.Structure):
+    _fields_ = [("dwLength", ctypes.c_uint32), ("dwMemoryLoad", ctypes.c_uint32),
+                ("ullTotalPhys", ctypes.c_uint64), ("ullAvailPhys", ctypes.c_uint64),
+                ("ullTotalPageFile", ctypes.c_uint64), ("ullAvailPageFile", ctypes.c_uint64),
+                ("ullTotalVirtual", ctypes.c_uint64), ("ullAvailVirtual", ctypes.c_uint64),
+                ("ullAvailExtendedVirtual", ctypes.c_uint64)]
+
+
+def ram_totale_go():
+    m = _MEMSTATEX()
+    m.dwLength = ctypes.sizeof(m)
+    if kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+        return m.ullTotalPhys / 2 ** 30
+    return 16.0
+
+
 def secondes_inactif():
     """Depuis combien de secondes personne n'a touché ni clavier ni souris."""
     t = dernier_appui()

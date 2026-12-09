@@ -209,10 +209,21 @@ class Surveillance(QObject):
         groupes = {}
         moi = os.getpid()
         windir = os.environ.get("WINDIR", r"C:\Windows").lower()
-        for p in psutil.process_iter(["name", "exe", "memory_info"]):
+        exes = getattr(self, "_exes", {})
+        vus = {}
+        for n, p in enumerate(psutil.process_iter(["name", "memory_info"])):
+            if n % 15 == 14:
+                time.sleep(0.001)                       # on laisse respirer l'interface (pas d'à-coup)
             try:
                 nom = (p.info["name"] or "").lower()
-                exe = p.info["exe"] or ""
+                cle = (p.pid, nom)
+                exe = exes.get(cle)
+                if exe is None:                          # le chemin d'un processus ne change pas : lu une seule fois
+                    try:
+                        exe = p.exe() or ""
+                    except (psutil.AccessDenied, psutil.ZombieProcess):
+                        exe = ""
+                vus[cle] = exe
                 if p.pid in (0, 4, moi) or nom in PROTEGES or not exe or exe.lower().startswith(windir):
                     continue
                 ram = p.info["memory_info"].rss if p.info["memory_info"] else 0
@@ -223,6 +234,7 @@ class Surveillance(QObject):
                 g["ram"] += ram
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 continue
+        self._exes = vus
         liste = sorted(groupes.values(), key=lambda g: g["ram"], reverse=True)[:12]
         for g in liste:
             if g["exe"] not in self._noms:

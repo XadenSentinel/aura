@@ -140,6 +140,13 @@ def _developper(chemin):
     return os.path.normpath(os.path.expandvars(os.path.expanduser(chemin))) if chemin else ""
 
 
+# Sur un PC avec peu de mémoire (8 Go), ces réglages sont coupés par défaut (on peut les rallumer dans Réglages).
+PETIT_PC = {
+    "fond_anime": False,             # le reflet qui glisse sur l'accueil
+    "accueil_tous_les_ecrans": False,
+}
+
+
 def charger_config():
     """Lit config.json. S'il est cassé, on garde les réglages par défaut au lieu de planter."""
     config = {"reglages": dict(REGLAGES_DEFAUT), "applis_epinglees": [], "modules": {},
@@ -754,6 +761,13 @@ def main():
     code = 0
     try:
         t0 = time.perf_counter()
+        try:
+            ram = wa.ram_totale_go()
+        except Exception:
+            ram = 16.0
+        if ram < 12:                                      # petit PC (8 Go…) : réglages par défaut plus légers
+            REGLAGES_DEFAUT.update(PETIT_PC)
+            log.info("Petit PC (%.0f Go de RAM) : version légère par défaut.", ram)
         noyau = Noyau(app, gardien)
         import theme
         theme.appliquer(noyau.reglage("theme"))          # marbre noir ou blanc (avant de dessiner quoi que ce soit)
