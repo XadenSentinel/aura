@@ -72,7 +72,9 @@ def _telecharger(url, accept="application/vnd.github+json", limite=None):
 
 def lire_derniere():
     """{"version", "zip"} de la version publiée : version.txt de la branche main du dépôt."""
-    version = _telecharger(VERSION_EN_LIGNE, accept="text/plain", limite=64).decode("utf-8", "replace").strip()
+    import time
+    # ?t=… : contourne le cache de GitHub (sinon on peut lire l'ancienne version pendant 5 min)
+    version = _telecharger(f"{VERSION_EN_LIGNE}?t={int(time.time())}", accept="text/plain", limite=64).decode("utf-8", "replace").strip()
     if not version or not version[0].isdigit():
         raise ValueError("version.txt illisible")
     return {"version": version, "zip": ZIP_EN_LIGNE}
