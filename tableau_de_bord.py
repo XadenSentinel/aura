@@ -530,6 +530,14 @@ class Accueil(QWidget):
         self._scene = None
         self._dpr_fond = 1.0
         self._sale = QRegion()
+        # Profondeur (bureau 3D) : le marbre glisse un peu sous les tuiles quand la souris bouge.
+        self._marbre = None
+        self._marge_prof = 0
+        self._avec_prof = False
+        self._prof = QPointF()
+        self._prof_cible = QPointF()
+        self._t_prof = QTimer(self, interval=40)
+        self._t_prof.timeout.connect(self._prof_avance)
         self.k = 1.0
 
         self.web = QLineEdit(self)
@@ -797,6 +805,7 @@ class Accueil(QWidget):
 
     def mouseMoveEvent(self, event):
         pos = event.position()
+        self._viser(pos)
         if self._appui and self._appui.startswith("fic:") and (pos - self._appui_pos).manhattanLength() > 8:
             n, self._appui = int(self._appui[4:]), None
             self.gestion.glisser_fichier(self, n)
@@ -819,6 +828,7 @@ class Accueil(QWidget):
             self._repeindre(z)
 
     def leaveEvent(self, _e):
+        self._viser(None)
         if self._survol and self._glisse is None:
             ancien, self._survol = self._survol, None
             self._repeindre(ancien)
@@ -927,7 +937,11 @@ class Accueil(QWidget):
         Mode léger : gardé en demi-résolution (4× moins de mémoire, le marbre est flou de toute façon)."""
         dpr = self.devicePixelRatioF() * (0.5 if self.gestion.noyau.reglage("mode_leger") else 1.0)
         self._dpr_fond = dpr
-        w, h = self.width(), self.height()
+        prof = self._profondeur()
+        self._avec_prof = prof
+        marge = round(30 * self.k) if prof else 0
+        vrai_w, vrai_h = self.width(), self.height()
+        w, h = vrai_w + 2 * marge, vrai_h + 2 * marge          # en profondeur : marbre un peu plus grand que l'écran
         pm = QPixmap(int(w * dpr), int(h * dpr))
         pm.setDevicePixelRatio(dpr)
         pm.fill(theme.fond())
@@ -952,6 +966,23 @@ class Accueil(QWidget):
         reflet.setColorAt(0.0, theme.reflet(16))
         reflet.setColorAt(0.5, theme.reflet(0))
         p.fillRect(QRectF(0, 0, w, h), reflet)
+        if prof:
+            # le marbre est gardé à part ; les plaques de verre vont dans un calque transparent
+            p.end()
+            self._marbre, self._marge_prof = pm, marge
+            pm = QPixmap(int(vrai_w * dpr), int(vrai_h * dpr))
+            pm.setDevicePixelRatio(dpr)
+            pm.fill(Qt.GlobalColor.transparent)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            for r in self._cartes_droite():
+                plaque_verre(p, r, 22 * self.k)
+            p.end()
+            self._fondus = []
+            self._fond = pm
+            QTimer.singleShot(0, self.gestion.liberer_image_fond)
+            return pm
+        self._marbre = None
         # les deux grandes plaques de verre (colonne de droite)
         for r in self._cartes_droite():
             plaque_verre(p, r, 22 * self.k)
@@ -1001,6 +1032,7 @@ class Accueil(QWidget):
         if self._scene is None or self._scene.size() != taille:
             self._scene = QPixmap(taille)
             self._scene.setDevicePixelRatio(dpr)
+            self._scene.fill(Qt.GlobalColor.transparent)
             self._sale = QRegion(self.rect())
         if self._fond is None:
             self._fond = self._construire_fond()
@@ -1013,6 +1045,16 @@ class Accueil(QWidget):
             self._sale = QRegion()
         p = QPainter(self)
         er = QRectF(event.rect())
+        if self._avec_prof and self._marbre is not None:
+            p.setClipRect(er)
+            o = self._prof
+            p.drawPixmap(QPointF(o.x() - self._marge_prof, o.y() - self._marge_prof), self._marbre)
+            if not o.isNull():                     # un reflet qui glisse à l'opposé : la « vitre » au-dessus
+                rg = QRadialGradient(QPointF(self.width() * 0.5 - o.x() * 14, self.height() * 0.3 - o.y() * 14),
+                                     max(self.width(), self.height()) * 0.6)
+                rg.setColorAt(0.0, theme.reflet(12))
+                rg.setColorAt(1.0, theme.reflet(0))
+                p.fillRect(er, rg)
         p.drawPixmap(er, self._scene, QRectF(er.left() * dpr, er.top() * dpr, er.width() * dpr, er.height() * dpr))
         if self._glisse is not None:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -1025,23 +1067,90 @@ class Accueil(QWidget):
     def _peindre_contenu(self, p, er, dpr):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        df = self._dpr_fond
-        p.drawPixmap(er, self._fond, QRectF(er.left() * df, er.top() * df, er.width() * df, er.height() * df))
+        self._poser_fond(p, er)
         if er.intersects(self._col_gauche()):
             self._dessiner_heure(p)
             self._dessiner_categories(p)
         if er.intersects(self._col_milieu()):
             self._dessiner_titre(p)
+            self._grille_fondue(p, er)
+            self._dessiner_barre_defil(p)
+        if er.intersects(self._col_droite()):
+            self._dessiner_droite(p)
+
+    # ------------------------------------------------------------------ profondeur (bureau 3D)
+    def _profondeur(self):
+        n = self.gestion.noyau
+        return bool(n.reglage("accueil_profondeur")) and not n.reglage("mode_leger")
+
+    def _poser_fond(self, p, er):
+        if self._avec_prof:                        # scène transparente : le marbre est posé à part, décalé
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+            p.fillRect(er, Qt.GlobalColor.transparent)
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        df = self._dpr_fond
+        p.drawPixmap(er, self._fond, QRectF(er.left() * df, er.top() * df, er.width() * df, er.height() * df))
+
+    def _grille_fondue(self, p, er):
+        """La grille d'icônes, fondue en haut et en bas."""
+        zone = self._zone_grille().adjusted(-20, -6, 20, 6)
+        if not self._avec_prof:
             p.save()
-            p.setClipRect(self._zone_grille().adjusted(-20, -6, 20, 6), Qt.ClipOperation.IntersectClip)
+            p.setClipRect(zone, Qt.ClipOperation.IntersectClip)
             self._dessiner_grille(p)
             p.restore()
             for r, bande in self._fondus or []:
                 if r.intersects(er):
                     p.drawPixmap(r.topLeft(), bande)
-            self._dessiner_barre_defil(p)
-        if er.intersects(self._col_droite()):
-            self._dessiner_droite(p)
+            return
+        # en profondeur, le fond bouge : on efface les bords de la grille au lieu de les recouvrir
+        dpr = self.devicePixelRatioF()
+        calque = QPixmap(max(1, int(zone.width() * dpr)), max(1, int(zone.height() * dpr)))
+        calque.setDevicePixelRatio(dpr)
+        calque.fill(Qt.GlobalColor.transparent)
+        q = QPainter(calque)
+        q.setRenderHint(QPainter.RenderHint.Antialiasing)
+        q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        q.translate(-zone.left(), -zone.top())
+        self._dessiner_grille(q)
+        q.resetTransform()
+        q.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOut)
+        hb = 34 * self.k
+        for haut in (True, False):
+            y0 = 0 if haut else zone.height() - hb
+            g = QLinearGradient(0, y0, 0, y0 + hb)
+            g.setColorAt(0.0, QColor(0, 0, 0, 255 if haut else 0))
+            g.setColorAt(1.0, QColor(0, 0, 0, 0 if haut else 255))
+            q.fillRect(QRectF(0, y0, zone.width(), hb), g)
+        q.end()
+        p.save()
+        p.setClipRect(er, Qt.ClipOperation.IntersectClip)
+        p.drawPixmap(zone.topLeft(), calque)
+        p.restore()
+
+    def _viser(self, pos):
+        """La souris bouge sur l'accueil : le marbre glisse doucement à l'opposé."""
+        if not self._avec_prof or self._marbre is None:
+            return
+        if pos is None:
+            cible = QPointF()
+        else:
+            a = 0.8 * self._marge_prof
+            cible = QPointF(-(pos.x() / max(1, self.width()) - 0.5) * 2 * a,
+                            -(pos.y() / max(1, self.height()) - 0.5) * 2 * a)
+        if cible != self._prof_cible:
+            self._prof_cible = cible
+            if not self._t_prof.isActive():
+                self._t_prof.start()
+
+    def _prof_avance(self):
+        d = self._prof_cible - self._prof
+        if abs(d.x()) < 0.4 and abs(d.y()) < 0.4:
+            self._prof = QPointF(self._prof_cible)
+            self._t_prof.stop()                     # souris immobile : plus rien ne tourne
+        else:
+            self._prof = self._prof + d * 0.22
+        QWidget.update(self)                        # la scène reste propre : on ne fait que la recopier
 
     def _dessiner_heure(self, p):
         k = self.k
@@ -1620,6 +1729,7 @@ class TableauDeBord(QObject):
                 f._fond = None
                 f._scene = None
                 f._fondus = None
+                f._marbre = None
         if en_jeu and self.surveillance is not None:
             self.surveillance.activer(False)
 

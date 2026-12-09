@@ -76,6 +76,7 @@ SECTIONS = [
         ("choix", "accueil_style", "Style de l'accueil", "",
          [("dashboard", "Dashboard (tuiles)"), ("colonnes", "3 colonnes")]),
         ("texte", "prenom", "Ton prénom", "Pour le « Bonsoir … » de l'accueil", False),
+        ("bascule", "accueil_profondeur", "Bureau 3D", "Le marbre glisse en relief sous les tuiles quand tu bouges la souris"),
         ("bascule", "accueil_tous_les_ecrans", "Accueil sur tous les écrans", ""),
         ("choix", "moteur_recherche", "Moteur de recherche web", "",
          [("google", "Google"), ("bing", "Bing"), ("duckduckgo", "DuckDuckGo"), ("qwant", "Qwant")]),
@@ -141,7 +142,7 @@ SECTIONS = [
     ]),
 ]
 REDEMARRAGE = {"theme", "dynamic_island", "ile_touches_volume", "alt_tab_aura", "fenetres_aimantees",
-               "capture_aura", "capture_video", "mode_eco", "mode_leger", "stats_jeux", "explorateur_aura", "discord_ile", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
+               "capture_aura", "capture_video", "mode_eco", "mode_leger", "stats_jeux", "accueil_profondeur", "explorateur_aura", "discord_ile", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
                "touche_windows_ouvre_aura", "volets_bords", "ile_notifications"}
 
 LARGEUR, HAUTEUR = 860, 580

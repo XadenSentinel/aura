@@ -336,8 +336,7 @@ class AccueilDashboard(tdb.Accueil):
         from PySide6.QtGui import QPainter
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        df = self._dpr_fond
-        p.drawPixmap(er, self._fond, QRectF(er.left() * df, er.top() * df, er.width() * df, er.height() * df))
+        self._poser_fond(p, er)
         t = self.tuiles
         if er.intersects(self._barre):
             self._dessiner_barre(p)
@@ -353,13 +352,7 @@ class AccueilDashboard(tdb.Accueil):
                 p.restore()
         if er.intersects(t["applis"]):
             self._t_applis(p, t["applis"])
-            p.save()
-            p.setClipRect(self._zone_grille().adjusted(-20, -6, 20, 6), Qt.ClipOperation.IntersectClip)
-            self._dessiner_grille(p)
-            p.restore()
-            for r, bande in self._fondus or []:
-                if r.intersects(er):
-                    p.drawPixmap(r.topLeft(), bande)
+            self._grille_fondue(p, er)
             self._dessiner_barre_defil(p)
 
     def _pastille(self, p, r, nom, actif, survol, fnt=None):

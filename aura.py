@@ -122,7 +122,8 @@ REGLAGES_DEFAUT = {
     "discord_client_id": "",
     "discord_client_secret": "",
     "stats_jeux": True,              # compter le temps de jeu
-    "accueil_style": "dashboard",    # dashboard (tuiles) / colonnes (l'ancien accueil)
+    "accueil_style": "dashboard",
+    "accueil_profondeur": True,      # bureau 3D : le marbre glisse sous les tuiles quand la souris bouge    # dashboard (tuiles) / colonnes (l'ancien accueil)
     "prenom": "",                    # « Bonsoir … » (vide = le prénom de Windows)
     "explorateur_aura": True,        # Win+E ouvre l'explorateur Aura
     "explorateur_vue": "icones",     # icones / liste
