@@ -21,8 +21,10 @@ import string
 import subprocess
 import threading
 
-from PySide6.QtCore import QDir, QEvent, QMimeData, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetricsF, QGuiApplication, QKeySequence, QLinearGradient,
+from PySide6.QtCore import (QDir, QEvent, QMimeData, QModelIndex, QObject, QPointF, QRectF, QSize, Qt, QThreadPool,
+                            QTimer, QUrl, Signal)
+from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetricsF, QGuiApplication, QImageReader, QKeySequence,
+                           QLinearGradient,
                            QPainter, QPainterPath, QPen, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QLineEdit, QListView, QStyle,
                                QStyledItemDelegate, QWidget)
@@ -35,6 +37,7 @@ log = logging.getLogger("aura")
 LARGEUR, HAUTEUR = 1120, 700
 BARRE = 46            # onglets
 OUTILS = 50           # ◀ ▶ ↑ chemin recherche
+TITRE = 58            # nom du dossier en grand
 COTE = 214            # colonne de gauche
 RAYON = 22
 BORD = 6              # zone pour redimensionner
@@ -132,6 +135,174 @@ def glyphe(p, rect, code, secours, couleur, px):
 
 
 # ==========================================================================
+# Icônes maison (dossiers et fichiers en verre, miniatures de photos)
+# ==========================================================================
+IMAGES = {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".webp", ".jfif", ".ico"}
+FAMILLES = (  # (extensions, glyphe Segoe Fluent, lettre de secours)
+    (IMAGES | {".heic", ".tif", ".tiff", ".svg", ".psd"}, "", "▣"),
+    ({".mp4", ".mkv", ".mov", ".avi", ".webm", ".wmv", ".flv"}, "", "▶"),
+    ({".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma"}, "", "♪"),
+    ({".zip", ".rar", ".7z", ".tar", ".gz", ".iso"}, "", "▤"),
+    ({".py", ".js", ".ts", ".html", ".css", ".json", ".ps1", ".bat", ".cmd", ".c", ".cpp", ".cs", ".java", ".xml",
+      ".yml", ".yaml", ".ini", ".cfg", ".md"}, "", "</>"),
+    ({".pdf"}, "", "P"),
+    ({".doc", ".docx", ".odt", ".rtf", ".txt", ".log"}, "", "≡"),
+    ({".xls", ".xlsx", ".csv", ".ods"}, "", "▦"),
+    ({".ppt", ".pptx", ".odp"}, "", "▭"),
+)
+APPLIS = {".exe", ".lnk", ".url", ".msi", ".appref-ms"}
+
+
+def _famille(ext):
+    for exts, code, secours in FAMILLES:
+        if ext in exts:
+            return code, secours
+    return "", ""
+
+
+def dessiner_dossier(p, r):
+    """Un dossier en verre : languette, dos plus sombre, face avant bombée avec reflet."""
+    w, h = r.width(), r.height() * 0.80
+    x, y = r.left(), r.top() + (r.height() - h) / 2
+    ray = max(3.0, w * 0.09)
+    dos = QPainterPath()
+    dos.moveTo(x + ray, y)
+    dos.lineTo(x + w * 0.38, y)
+    dos.lineTo(x + w * 0.46, y + h * 0.13)
+    dos.lineTo(x + w - ray, y + h * 0.13)
+    dos.quadTo(x + w, y + h * 0.13, x + w, y + h * 0.13 + ray)
+    dos.lineTo(x + w, y + h - ray)
+    dos.quadTo(x + w, y + h, x + w - ray, y + h)
+    dos.lineTo(x + ray, y + h)
+    dos.quadTo(x, y + h, x, y + h - ray)
+    dos.lineTo(x, y + ray)
+    dos.quadTo(x, y, x + ray, y)
+    p.fillPath(dos, theme.fond())
+    p.fillPath(dos, theme.encre(52))
+    # une feuille qui dépasse
+    feuille = QPainterPath()
+    feuille.addRoundedRect(QRectF(x + w * 0.10, y + h * 0.20, w * 0.80, h * 0.5), ray * 0.6, ray * 0.6)
+    p.fillPath(feuille, QColor(238, 238, 240))
+    face = QPainterPath()
+    face.addRoundedRect(QRectF(x, y + h * 0.30, w, h * 0.70), ray, ray)
+    g = QLinearGradient(QPointF(0, y + h * 0.30), QPointF(0, y + h))
+    g.setColorAt(0, theme.encre(105))
+    g.setColorAt(1, theme.encre(58))
+    p.fillPath(face, theme.fond())
+    p.fillPath(face, g)
+    p.setPen(QPen(theme.encre(170), 1))
+    p.drawLine(QPointF(x + ray, y + h * 0.30 + 0.5), QPointF(x + w - ray, y + h * 0.30 + 0.5))
+
+
+def dessiner_carte(p, r, ext, icone_appli=None):
+    """Un fichier : une carte en verre au coin plié, le pictogramme du type et l'extension."""
+    from panneaux import texte
+    w = r.height() * 0.78
+    c = QRectF(r.center().x() - w / 2, r.top(), w, r.height())
+    pli = w * 0.28
+    ray = max(3.0, w * 0.1)
+    carte = QPainterPath()
+    carte.moveTo(c.left() + ray, c.top())
+    carte.lineTo(c.right() - pli, c.top())
+    carte.lineTo(c.right(), c.top() + pli)
+    carte.lineTo(c.right(), c.bottom() - ray)
+    carte.quadTo(c.right(), c.bottom(), c.right() - ray, c.bottom())
+    carte.lineTo(c.left() + ray, c.bottom())
+    carte.quadTo(c.left(), c.bottom(), c.left(), c.bottom() - ray)
+    carte.lineTo(c.left(), c.top() + ray)
+    carte.quadTo(c.left(), c.top(), c.left() + ray, c.top())
+    g = QLinearGradient(c.topLeft(), c.bottomRight())
+    g.setColorAt(0, theme.encre(62))
+    g.setColorAt(1, theme.encre(26))
+    p.fillPath(carte, theme.fond())
+    p.fillPath(carte, g)
+    p.setPen(QPen(theme.encre(70), 1))
+    p.drawPath(carte)
+    coin = QPainterPath()
+    coin.moveTo(c.right() - pli, c.top())
+    coin.lineTo(c.right() - pli, c.top() + pli - ray * 0.5)
+    coin.quadTo(c.right() - pli, c.top() + pli, c.right() - pli + ray * 0.5, c.top() + pli)
+    coin.lineTo(c.right(), c.top() + pli)
+    coin.closeSubpath()
+    p.fillPath(coin, theme.encre(95))
+    if icone_appli is not None and not icone_appli.isNull():
+        cote = w * 0.62
+        icone_appli.paint(p, QRectF(c.center().x() - cote / 2, c.top() + c.height() * 0.24, cote, cote).toRect())
+        return
+    code, secours = _famille(ext)
+    grand = r.height() >= 40
+    zone = QRectF(c.left(), c.top() + c.height() * (0.16 if grand else 0.12), c.width(), c.height() * 0.46)
+    if grand or secours:
+        glyphe(p, zone, code, secours or "·", theme.encre(215), c.height() * (0.28 if grand else 0.36))
+    if grand and ext:
+        etiquette = ext[1:5].upper()
+        texte(p, QRectF(c.left(), c.bottom() - c.height() * 0.36, c.width(), c.height() * 0.28), etiquette,
+              police(max(7.0, c.height() * 0.15), True), theme.encre(170), Qt.AlignmentFlag.AlignCenter)
+
+
+class _Miniatures(QObject):
+    """Miniatures des photos, lues dans un fil à part (jamais l'interface qui attend)."""
+    prete = Signal(str)
+    MAX = 400
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.cache = {}            # chemin → QImage (None = impossible)
+        self._en_cours = set()
+        self._fil = QThreadPool(self)
+        self._fil.setMaxThreadCount(2)
+
+    def obtenir(self, chemin):
+        if chemin in self.cache:
+            return self.cache[chemin]
+        if chemin not in self._en_cours:
+            self._en_cours.add(chemin)
+            self._fil.start(lambda c=chemin: self._lire(c))
+        return None
+
+    def _lire(self, chemin):
+        img = None
+        try:
+            if os.path.getsize(chemin) < 60 * 1024 * 1024:
+                lecteur = QImageReader(chemin)
+                lecteur.setAutoTransform(True)
+                t = lecteur.size()
+                if t.isValid() and t.width() > 0 and t.height() > 0:
+                    k = 160 / max(t.width(), t.height())
+                    if k < 1:
+                        lecteur.setScaledSize(QSize(max(1, int(t.width() * k)), max(1, int(t.height() * k))))
+                img = lecteur.read()
+                if img.isNull():
+                    img = None
+        except Exception:
+            img = None
+        if len(self.cache) > self.MAX:
+            self.cache.clear()
+        self.cache[chemin] = img
+        self._en_cours.discard(chemin)
+        try:
+            self.prete.emit(chemin)
+        except RuntimeError:
+            pass
+
+
+def dessiner_miniature(p, r, img):
+    t = img.size()
+    k = min(r.width() / t.width(), r.height() / t.height())
+    w, h = t.width() * k, t.height() * k
+    z = QRectF(r.center().x() - w / 2, r.center().y() - h / 2, w, h)
+    f = QPainterPath()
+    ray = max(3.0, min(w, h) * 0.1)
+    f.addRoundedRect(z, ray, ray)
+    p.save()
+    p.setClipPath(f)
+    p.drawImage(z, img)
+    p.restore()
+    p.setPen(QPen(theme.encre(60), 1))
+    p.drawPath(f)
+
+
+# ==========================================================================
 # Dessin d'un fichier (grande icône ou ligne)
 # ==========================================================================
 class _Dessin(QStyledItemDelegate):
@@ -140,7 +311,7 @@ class _Dessin(QStyledItemDelegate):
         self.f = fenetre
 
     def sizeHint(self, option, index):
-        return QSize(108, 112) if self.f.mode == "icones" else QSize(600, 34)
+        return QSize(114, 118) if self.f.mode == "icones" else QSize(600, 36)
 
     def paint(self, p, option, index):
         p.save()
@@ -162,9 +333,8 @@ class _Dessin(QStyledItemDelegate):
         if coupe:
             p.setOpacity(0.45)
         if self.f.mode == "icones":
-            ic = QRectF(r.center().x() - 24, r.top() + 10, 48, 48)
-            if icone is not None:
-                icone.paint(p, ic.toRect())
+            ic = QRectF(r.center().x() - 28, r.top() + 8, 56, 54)
+            self._icone(p, ic, index, icone)
             fm = QFontMetricsF(police(12))
             p.setFont(police(12))
             p.setPen(theme.encre(235))
@@ -172,9 +342,8 @@ class _Dessin(QStyledItemDelegate):
             lignes = self._deux_lignes(nom, fm, zone.width())
             p.drawText(zone, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, lignes)
         else:
-            ic = QRectF(r.left() + 8, r.center().y() - 10, 20, 20)
-            if icone is not None:
-                icone.paint(p, ic.toRect())
+            ic = QRectF(r.left() + 8, r.center().y() - 11, 22, 22)
+            self._icone(p, ic, index, icone)
             m = self.f.modele
             col = r.width()
             fm = QFontMetricsF(police(12.5))
@@ -192,6 +361,24 @@ class _Dessin(QStyledItemDelegate):
             p.drawText(QRectF(r.left() + col * 0.8, r.top(), col * 0.18, r.height()),
                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, taille)
         p.restore()
+
+    def _icone(self, p, ic, index, icone):
+        m = self.f.modele
+        chemin = m.filePath(index)
+        if m.isDir(index):
+            if len(chemin) <= 3 and chemin[1:2] == ":":          # un disque
+                if icone is not None:
+                    icone.paint(p, ic.toRect())
+                return
+            dessiner_dossier(p, ic)
+            return
+        ext = os.path.splitext(chemin)[1].lower()
+        if ext in IMAGES and self.f.miniatures is not None:
+            img = self.f.miniatures.obtenir(chemin)
+            if img is not None:
+                dessiner_miniature(p, ic.adjusted(0, 2, 0, -2) if ic.height() > 30 else ic, img)
+                return
+        dessiner_carte(p, ic, ext, icone if ext in APPLIS else None)
 
     @staticmethod
     def _deux_lignes(nom, fm, largeur):
@@ -215,7 +402,7 @@ class _Dessin(QStyledItemDelegate):
     def updateEditorGeometry(self, editor, option, index):
         r = option.rect
         if self.f.mode == "icones":
-            editor.setGeometry(r.left() + 2, r.top() + 64, r.width() - 4, 26)
+            editor.setGeometry(r.left() + 2, r.top() + 70, r.width() - 4, 26)
         else:
             editor.setGeometry(r.left() + 36, r.top() + 4, int(r.width() * 0.5), r.height() - 8)
 
@@ -229,7 +416,7 @@ class _Dessin(QStyledItemDelegate):
 def _taille(n):
     for unite in ("o", "Ko", "Mo", "Go", "To"):
         if n < 1024 or unite == "To":
-            return f"{n:.0f} {unite}" if unite == "o" else f"{n:.1f} {unite}".replace(".0 ", " ")
+            return f"{n:.0f} {unite}" if unite == "o" else f"{n:.1f} {unite}".replace(".0 ", " ").replace(".", ",")
         n /= 1024
 
 
@@ -317,6 +504,9 @@ class FenetreExplorateur(QWidget):
         self.modele.setFilter(QDir.Filter.AllEntries | QDir.Filter.NoDotAndDotDot | QDir.Filter.AllDirs)
         self.modele.setNameFilterDisables(False)
         self.modele.directoryLoaded.connect(lambda _c: self.update())
+        self.miniatures = None if module.noyau.reglage("mode_leger") else _Miniatures(self)
+        if self.miniatures is not None:
+            self.miniatures.prete.connect(lambda _c: self.vue.viewport().update(), Qt.ConnectionType.QueuedConnection)
 
         self.vue = _Vue(self)
         self.vue.setModel(self.modele)
@@ -371,7 +561,7 @@ class FenetreExplorateur(QWidget):
             self.vue.setFlow(QListView.Flow.LeftToRight)
             self.vue.setWrapping(True)
             self.vue.setResizeMode(QListView.ResizeMode.Adjust)
-            self.vue.setGridSize(QSize(112, 116))
+            self.vue.setGridSize(QSize(118, 122))
             self.vue.setSpacing(0)
             self.vue.setMovement(QListView.Movement.Static)
         else:
@@ -601,7 +791,7 @@ class FenetreExplorateur(QWidget):
     # ------------------------------------------------------------------ géométrie
     def _placer(self):
         w, h = self.width(), self.height()
-        self.vue.setGeometry(COTE + 8, BARRE + OUTILS + 6, w - COTE - 18, h - BARRE - OUTILS - 40)
+        self.vue.setGeometry(COTE + 8, BARRE + OUTILS + TITRE, w - COTE - 18, h - BARRE - OUTILS - TITRE - 36)
         x = COTE + 8 + 3 * 38 + 10
         self.chemin.setGeometry(x, BARRE + 10, max(200, w - x - 260), 32)
         self.recherche.setGeometry(w - 238, BARRE + 10, 222, 32)
@@ -688,7 +878,8 @@ class FenetreExplorateur(QWidget):
         for racine in disques():
             if y > h - 60:
                 break
-            y = self._entree(p, f"lieu:{racine}", y, nom_disque(racine), "", os.path.normcase(racine) == actuel)
+            y = self._entree(p, f"lieu:{racine}", y, nom_disque(racine), "", os.path.normcase(racine) == actuel,
+                             jauge=self._espace(racine, ratio=True))
 
         # --- barre d'outils ◀ ▶ ↑ + liste / icônes
         o = self.onglets[self.actif]
@@ -703,11 +894,23 @@ class FenetreExplorateur(QWidget):
                 p.fillPath(f, theme.encre(22))
             glyphe(p, zone, code, secours, theme.encre(225 if actif else 80), 13)
 
-        # --- pied : nombre d'éléments
+        # --- titre : le dossier en grand, puis le compte
+        nom = os.path.basename(self.dossier.rstrip("\\/")) or nom_disque(self.dossier)
+        tx = COTE + 22
+        texte(p, QRectF(tx, BARRE + OUTILS + 2, w - tx - 30, 34), nom, police(24, True), theme.encre(245))
         n = self.modele.rowCount(self.vue.rootIndex())
         sel = len(self.vue.selectionModel().selectedIndexes())
-        pied = f"{n} élément{'s' if n > 1 else ''}" + (f"  ·  {sel} sélectionné{'s' if sel > 1 else ''}" if sel else "")
-        texte(p, QRectF(COTE + 16, h - 32, 400, 24), pied, police(11.5), theme.encre(130))
+        sous = f"{n} élément{'s' if n > 1 else ''}"
+        if sel:
+            sous += f"  ·  {sel} sélectionné{'s' if sel > 1 else ''}"
+        libre = self._espace(self.dossier)
+        if libre:
+            sous += f"  ·  {libre[0]} libres sur {libre[1]}"
+        texte(p, QRectF(tx, BARRE + OUTILS + 34, w - tx - 30, 18), sous, police(11.5), theme.encre(125))
+        g = QLinearGradient(QPointF(tx, 0), QPointF(w - 20, 0))          # filet discret sous le titre
+        g.setColorAt(0, theme.encre(40))
+        g.setColorAt(1, theme.encre(0))
+        p.fillRect(QRectF(tx, BARRE + OUTILS + TITRE - 4, w - tx - 20, 1), g)
         mode = QRectF(w - 50, h - 34, 34, 28)
         self.zones["mode"] = mode
         if self._survol == "mode":
@@ -718,18 +921,50 @@ class FenetreExplorateur(QWidget):
                theme.encre(200), 12)
         p.end()
 
-    def _entree(self, p, cle, y, nom, code, actif):
+    def _entree(self, p, cle, y, nom, code, actif, jauge=None):
         from panneaux import texte
-        zone = QRectF(18, y, COTE - 30, 32)
+        haut = 44 if jauge is not None else 32
+        zone = QRectF(18, y, COTE - 30, haut)
         self.zones[cle] = zone
         if actif or self._survol == cle:
             f = QPainterPath()
             f.addRoundedRect(zone, 10, 10)
             p.fillPath(f, theme.encre(30 if actif else 14))
-        glyphe(p, QRectF(zone.left() + 8, zone.top(), 22, zone.height()), code, nom[:1], theme.encre(200), 13)
-        texte(p, QRectF(zone.left() + 38, zone.top(), zone.width() - 42, zone.height()), nom, police(12.5, actif),
+        ligne = QRectF(zone.left(), zone.top() + (4 if jauge is not None else 0), zone.width(), 24 if jauge is not None else 32)
+        glyphe(p, QRectF(ligne.left() + 8, ligne.top(), 22, ligne.height()), code, nom[:1], theme.encre(200), 13)
+        texte(p, QRectF(ligne.left() + 38, ligne.top(), ligne.width() - 42, ligne.height()), nom, police(12.5, actif),
               theme.encre(240 if actif else 190))
-        return y + 34
+        if jauge is not None:
+            fond = QRectF(zone.left() + 38, zone.bottom() - 12, zone.width() - 50, 4)
+            f = QPainterPath()
+            f.addRoundedRect(fond, 2, 2)
+            p.fillPath(f, theme.encre(26))
+            if jauge > 0:
+                plein = QPainterPath()
+                plein.addRoundedRect(QRectF(fond.left(), fond.top(), max(4.0, fond.width() * jauge), 4), 2, 2)
+                p.fillPath(plein, QColor(255, 120, 100, 210) if jauge > 0.9 else theme.encre(170))
+        return y + haut + 2
+
+    def _espace(self, chemin, ratio=False):
+        """Place libre du disque (texte « 120 Go ») ou taux d'occupation ; relu toutes les 30 s au plus."""
+        import shutil
+        import time
+        lecteur = os.path.splitdrive(chemin)[0]
+        racine = lecteur + "\\" if lecteur else os.sep
+        cache = self.__dict__.setdefault("_cache_disques", {})
+        t = time.monotonic()
+        if racine not in cache or t - cache[racine][0] > 30:
+            try:
+                u = shutil.disk_usage(racine)
+                cache[racine] = (t, u.free, u.total)
+            except Exception:
+                cache[racine] = (t, 0, 0)
+        _t, libre, total = cache[racine]
+        if not total:
+            return None
+        if ratio:
+            return 1 - libre / total
+        return _taille(libre), _taille(total)
 
     def _croix(self, p, c, t, alpha):
         p.setPen(QPen(theme.encre(alpha), 1.4))
