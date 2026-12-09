@@ -25,6 +25,11 @@ FICHIER_VU = os.path.join(DOSSIER, "version_vue.txt")
 
 # (icône Segoe Fluent, lettre de secours, titre, texte)
 NOUVEAUTES = {
+    "3.0.1": [
+        (chr(0xE895), "M", "Bouton « Mettre à jour »",
+         "Clic droit sur le dock (ou Réglages → Système) → « Mettre à jour Aura » : "
+         "télécharge, installe et redémarre tout de suite, sans attendre."),
+    ],
     "3.0.0": [
         (chr(0xE7F4), "3", "Bureau 3D",
          "Bouge la souris sur l'accueil : le marbre glisse doucement sous les tuiles, comme un fond en profondeur. "
