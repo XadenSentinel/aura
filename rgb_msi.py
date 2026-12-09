@@ -63,6 +63,31 @@ def liste_bstr(sa):
     return res
 
 
+URL_SDK = "https://download.msi.com/uti_exe/Mystic_light_SDK.zip"
+
+
+def telecharger_sdk():
+    """Télécharge et décompresse le SDK de MSI dans outils\\MysticLight (si absent)."""
+    import urllib.request
+    import zipfile
+    cible = os.path.join(DOSSIER, "outils", "MysticLight")
+    os.makedirs(cible, exist_ok=True)
+    zipf = os.path.join(DOSSIER, "outils", "Mystic_light_SDK.zip")
+    for essai in range(5):
+        try:
+            req = urllib.request.Request(URL_SDK, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+            with urllib.request.urlopen(req, timeout=60) as r, open(zipf, "wb") as f:
+                f.write(r.read())
+            with zipfile.ZipFile(zipf) as z:
+                z.extractall(cible)
+            log.info("SDK MSI téléchargé.")
+            return True
+        except Exception as e:
+            log.warning("Téléchargement du SDK MSI raté (%s), essai %d.", e, essai + 1)
+            time.sleep(20)
+    return False
+
+
 def charger_sdk():
     motifs = [os.path.join(DOSSIER, "outils", "MysticLight", "**", "MysticLight_SDK_x64.dll"),
               os.path.join(DOSSIER, "MysticLight_SDK_x64.dll")]
@@ -124,6 +149,8 @@ class Mystic:
 
 def main():
     sdk = charger_sdk()
+    if sdk is None and telecharger_sdk():
+        sdk = charger_sdk()
     if sdk is None:
         sys.exit(1)
     try:

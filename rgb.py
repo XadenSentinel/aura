@@ -24,6 +24,7 @@ import os
 import socket
 import subprocess
 import threading
+import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
@@ -106,9 +107,18 @@ class Corsair:
     def _lister(self):
         from cuesdk import CorsairDeviceFilter, CorsairDeviceType, CorsairError
         with self._verrou:
-            devs, err = self._sdk.get_devices(CorsairDeviceFilter(device_type_mask=CorsairDeviceType.CDT_All))
-            if err != CorsairError.CE_Success or not devs:
+            devs, err = None, None
+            for essai in range(6):                  # iCUE liste ses appareils quelques secondes après la connexion
+                devs, err = self._sdk.get_devices(CorsairDeviceFilter(device_type_mask=CorsairDeviceType.CDT_All))
+                if err == CorsairError.CE_Success and devs:
+                    break
+                time.sleep(3)
+            if err != CorsairError.CE_Success:
                 self.erreur = f"iCUE : {err} (active le SDK dans les réglages d'iCUE)"
+                log.info("RGB Corsair : %s", self.erreur)
+                return
+            if not devs:
+                self.erreur = "iCUE ne voit aucun appareil"
                 log.info("RGB Corsair : %s", self.erreur)
                 return
             try:
