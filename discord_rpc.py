@@ -152,6 +152,7 @@ class ClientDiscord(QObject):
                 _t, proto = await boucle.create_pipe_connection(lambda: _Tuyau(self), rf"\\.\pipe\discord-ipc-{n}")
             except (OSError, AttributeError, NotImplementedError):
                 continue
+            proto.transport = _t          # connection_made n'est appelé qu'au tour suivant : on écrit tout de suite
             self._tuyau = proto
             if not getattr(self, "_dit_ouvert", False):
                 log.info("Discord : tuyau discord-ipc-%d ouvert, poignée de main (appli %s).", n, self._id())
