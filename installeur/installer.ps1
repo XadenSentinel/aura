@@ -1,4 +1,4 @@
-# Installeur d'Aura : interface en marbre par-dessus Windows 11
+﻿# Installeur d'Aura : interface en marbre par-dessus Windows 11
 # Ce que fait ce script, dans l'ordre :
 #   1. Vérifie que Python 3 est là (sinon l'installe avec winget, juste pour toi, sans droits admin)
 #   2. Copie Aura dans %LOCALAPPDATA%\Aura (tes réglages sont gardés si Aura était déjà installé)
@@ -10,6 +10,10 @@
 $ErrorActionPreference = "Stop"
 $Host.UI.RawUI.WindowTitle = "Installation d'Aura"
 $source = Join-Path $PSScriptRoot "aura"
+# zip « Code > Download ZIP » de GitHub : les fichiers d'Aura sont juste au-dessus du dossier installeur
+if (-not (Test-Path (Join-Path $source "aura.py")) -and (Test-Path (Join-Path $PSScriptRoot "..\aura.py"))) {
+    $source = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+}
 $cible = Join-Path $env:LOCALAPPDATA "Aura"
 $menu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 
@@ -68,6 +72,9 @@ Ok "Python $version"
 $pythonw = Join-Path (Split-Path $python) "pythonw.exe"
 if (-not (Test-Path $pythonw)) { $pythonw = $python }
 
+$requirements = Join-Path $PSScriptRoot "requirements.txt"
+if (-not (Test-Path $requirements)) { $requirements = Join-Path $source "requirements.txt" }
+
 # ------------------------------------------------------------------ 2. Fichiers
 Etape "Copie d'Aura dans $cible"
 # Aura déjà lancé ? On le ferme proprement (la barre Windows revient) avant de remplacer les fichiers.
@@ -87,7 +94,7 @@ Ok "Fichiers copiés"
 
 # ------------------------------------------------------------------ 3. Modules Python
 Etape "Installation des modules Python (PySide6, psutil, winrt) — peut prendre 1-2 minutes"
-& $python -m pip install --user --upgrade --disable-pip-version-check -q -r (Join-Path $PSScriptRoot "requirements.txt")
+& $python -m pip install --user --upgrade --disable-pip-version-check -q -r $requirements
 if ($LASTEXITCODE -ne 0) { Stop-Erreur "pip a échoué. Vérifie ta connexion Internet puis relance l'installation." }
 Ok "Modules installés"
 

@@ -2,8 +2,8 @@
 """
 maj.py — Les mises à jour automatiques d'Aura.
 
-Aura regarde (2 min après le démarrage, puis toutes les 6 h) la dernière « Release »
-du dépôt GitHub public XadenSentinel/aura. S'il y a plus récent que version.txt :
+Aura regarde (2 min après le démarrage, puis toutes les 6 h) le fichier version.txt
+du dépôt GitHub public XadenSentinel/aura (branche main). S'il est plus récent que le tien :
   • réglage maj_auto activé → téléchargement + installation en fond, puis Aura
     redémarre toute seule dès que le PC est inactif depuis 15 min (jamais en jeu, en live…) ;
   • sinon → l'île prévient, et Réglages → Système → « Chercher une mise à jour » l'installe.
@@ -29,7 +29,9 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 log = logging.getLogger("aura")
 
 DEPOT = "XadenSentinel/aura"
-API = f"https://api.github.com/repos/{DEPOT}/releases/latest"
+BRANCHE = "main"
+VERSION_EN_LIGNE = f"https://raw.githubusercontent.com/{DEPOT}/{BRANCHE}/version.txt"
+ZIP_EN_LIGNE = f"https://api.github.com/repos/{DEPOT}/zipball/{BRANCHE}"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_VERSION = os.path.join(DOSSIER, "version.txt")
 FICHIER_FAITE = os.path.join(DOSSIER, "maj_faite.json")
@@ -69,16 +71,11 @@ def _telecharger(url, accept="application/vnd.github+json", limite=None):
 
 
 def lire_derniere():
-    """{"version", "notes", "zip"} de la dernière release, ou None."""
-    d = json.loads(_telecharger(API).decode("utf-8"))
-    zip_url = None
-    for a in d.get("assets", []):
-        nom = a.get("name", "").lower()
-        if nom.endswith(".zip") and "aura" in nom and "installeur" not in nom:
-            zip_url = a.get("browser_download_url")
-            break
-    return {"version": d.get("tag_name", "0"), "notes": (d.get("body") or "").strip(),
-            "zip": zip_url or d.get("zipball_url")}
+    """{"version", "zip"} de la version publiée : version.txt de la branche main du dépôt."""
+    version = _telecharger(VERSION_EN_LIGNE, accept="text/plain", limite=64).decode("utf-8", "replace").strip()
+    if not version or not version[0].isdigit():
+        raise ValueError("version.txt illisible")
+    return {"version": version, "zip": ZIP_EN_LIGNE}
 
 
 def _trouver_racine(dossier):

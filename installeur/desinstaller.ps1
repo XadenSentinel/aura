@@ -1,4 +1,4 @@
-# Désinstalleur d'Aura : enlève tout ce que l'installeur et Aura ont créé.
+﻿# Désinstalleur d'Aura : enlève tout ce que l'installeur et Aura ont créé.
 #   - ferme Aura et remet la barre des tâches Windows
 #   - supprime la tâche « Aura » du Planificateur et le raccourci du dossier Démarrage
 #   - supprime les raccourcis du menu Démarrer et le dossier %LOCALAPPDATA%\Aura
