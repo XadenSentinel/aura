@@ -109,7 +109,7 @@ class Corsair:
         with self._verrou:
             devs, err = None, None
             for essai in range(6):                  # iCUE liste ses appareils quelques secondes après la connexion
-                devs, err = self._sdk.get_devices(CorsairDeviceFilter(device_type_mask=CorsairDeviceType.CDT_All))
+                devs, err = self._sdk.get_devices(CorsairDeviceFilter(device_type_mask=0x1FFF))
                 if err == CorsairError.CE_Success and devs:
                     break
                 time.sleep(3)
