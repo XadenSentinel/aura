@@ -25,6 +25,14 @@ FICHIER_VU = os.path.join(DOSSIER, "version_vue.txt")
 
 # (icône Segoe Fluent, lettre de secours, titre, texte)
 NOUVEAUTES = {
+    "3.0.0": [
+        (chr(0xE7F4), "3", "Bureau 3D",
+         "Bouge la souris sur l'accueil : le marbre glisse doucement sous les tuiles, comme un fond en profondeur. "
+         "Au repos tout reste fixe (zéro CPU). Se coupe dans Réglages → Accueil."),
+        (chr(0xE8EA), "L", "Aura Link",
+         "Ton iPhone et ton PC se parlent : envoie photos et fichiers vers l'île, récupère ceux du PC, "
+         "partage le presse-papiers. Active Aura Remote dans Réglages → Téléphone, puis ouvre l'onglet Link."),
+    ],
     "2.1.0": [
         (chr(0xEC4A), "F", "Les FPS dans l'île",
          "En mode jeu, l'île affiche tes FPS à côté du CPU et du GPU. Lus par PresentMon d'Intel, "
