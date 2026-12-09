@@ -40,6 +40,7 @@ class Systeme(QObject):
     def __init__(self, noyau):
         super().__init__()
         self.noyau = noyau
+        self._pause_notifs = 3.0 if noyau.reglage("mode_leger") else 2.0   # petit PC : notifs lues toutes les 3 s
         self.musique = None
         self.reseau = None
         self.notifications = {"etat": "absent", "liste": []}
@@ -248,7 +249,7 @@ class Systeme(QObject):
                     vus = ids          # au tout premier passage : les anciennes ne font pas de bulle
             except Exception as e:
                 log.info("Bulles de notification : lecture ratée (%s).", e)
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(self._pause_notifs)
 
     async def _logo(self, n):
         try:

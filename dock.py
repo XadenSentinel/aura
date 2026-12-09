@@ -469,7 +469,7 @@ class FenetreDock(QWidget):
         self._quitte_depuis = None
         self._auto_minuteur = QTimer(self)
         self._auto_minuteur.setTimerType(Qt.TimerType.CoarseTimer)
-        self._auto_minuteur.setInterval(120)     # 8 petits coups d'œil / s : invisible pour le CPU
+        self._auto_minuteur.setInterval(200 if noyau.reglage("mode_leger") else 120)   # quelques coups d'œil / s
         self._auto_minuteur.timeout.connect(self._verifier_auto)
         self._minuteur_heure = QTimer(self, singleShot=True)
         self._minuteur_heure.setTimerType(Qt.TimerType.CoarseTimer)

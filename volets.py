@@ -1055,7 +1055,7 @@ class Volets(QObject):
         self._bord = None                  # (côté, écran, depuis quand)
         self._dehors_depuis = None
         self._ouvert = None
-        self._minuteur_bord = QTimer(self, interval=150)
+        self._minuteur_bord = QTimer(self, interval=250 if noyau.reglage("mode_leger") else 150)
         self._minuteur_bord.setTimerType(Qt.TimerType.CoarseTimer)
         self._minuteur_bord.timeout.connect(self._surveiller)
         self._minuteur_widgets = QTimer(self, interval=1000)
@@ -1179,7 +1179,7 @@ class Volets(QObject):
             self._ouvert = None
         if not any(x.isVisible() and not x._ferme_en_cours for x in self.volets.values()):
             self._minuteur_widgets.stop()
-            self._minuteur_bord.setInterval(150)
+            self._minuteur_bord.setInterval(250 if self.noyau.reglage("mode_leger") else 150)
 
     def _rafraichir_widgets(self):
         self._tic += 1

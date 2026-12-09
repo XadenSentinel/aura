@@ -167,6 +167,8 @@ PETIT_PC = {
     "mode_leger": True,              # accueil en demi-résolution, pas de miniatures, mesures plus espacées
     "fond_anime": False,             # le reflet qui glisse sur l'accueil
     "accueil_tous_les_ecrans": False,
+    "ecran_demarrage": False,        # l'écran de démarrage animé (le bureau arrive plus vite sans)
+    "accueil_profondeur": False,     # le bureau 3D (redessine le fond quand la souris bouge)
 }
 
 
@@ -420,6 +422,8 @@ class Noyau(QObject):
     # ---------------------------------------------------------------- démarrage
     def demarrer(self):
         self._crochets = wa.CrochetsEvenements(lambda ev, h: self._evenement_windows.emit(ev, h))
+        if self.reglage("mode_leger"):               # petit PC : coup d'œil 1×/s au lieu de 2×/s
+            self._minuteur.setInterval(1000)
         self._minuteur.start()
         self.mettre_a_jour_moniteur()
         self.rafraichir()
@@ -488,7 +492,7 @@ class Noyau(QObject):
     def _controle_regulier(self):
         self._tic += 1
         self._verifier_plein_ecran()
-        if self._tic % 6 == 0:          # toutes les 3 secondes
+        if self._tic % (3 if self._minuteur.interval() >= 1000 else 6) == 0:   # toutes les 3 secondes
             self.gardien.verifier()
             self.rafraichir()
 
@@ -830,6 +834,12 @@ def main():
         QTimer.singleShot(20_000, alleger_memoire)          # une fois tout chargé : on rend la mémoire inutile
         # un jeu passe en plein écran : Aura rend sa mémoire à Windows (utile sur les PC à 8 Go)
         noyau.plein_ecran_change.connect(lambda e: e is not None and QTimer.singleShot(2000, alleger_memoire))
+        if noyau.reglage("mode_leger"):
+            # petit PC : toutes les 5 min, si tu ne touches à rien depuis 1 min, Aura rend sa mémoire inutile
+            menage = QTimer(app, interval=5 * 60 * 1000)
+            menage.setTimerType(Qt.TimerType.VeryCoarseTimer)
+            menage.timeout.connect(lambda: wa.secondes_inactif() >= 60 and alleger_memoire())
+            menage.start()
         log.info("Démarrage automatique avec Windows : %s", "activé" if actif else "désactivé")
         log.info("Aura est lancé ✨  (pour quitter : clic droit sur une icône → Quitter Aura)")
         if ecran_demarrage is not None:
