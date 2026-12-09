@@ -1154,6 +1154,8 @@ class FenetreDock(QWidget):
         if self.noyau.services.get("stats") is not None:
             actions[menu.addAction("Stats de jeu")] = self.noyau.services["stats"].ouvrir
         actions[menu.addAction("Réglages d'Aura")] = self.noyau.ouvrir_reglages
+        if self.noyau.services.get("maj") is not None:
+            actions[menu.addAction("Mettre à jour Aura")] = lambda: self.noyau.services["maj"].verifier(a_la_main=True)
         menu.addSeparator()
         actions[menu.addAction("Quitter Aura (remettre la barre Windows)")] = self.noyau.quitter
 

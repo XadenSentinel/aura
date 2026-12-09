@@ -210,6 +210,9 @@ class MisesAJour(QObject):
             if a_la_main:
                 self._dire("Impossible de joindre GitHub")
             return
+        if self.installee and a_la_main:
+            self._redemarrer_maintenant()
+            return
         if self.installee or not plus_recente(info["version"], self.version):
             log.info("Mise à jour : à jour (%s, dernière %s).", self.version, info["version"])
             if a_la_main:
@@ -218,15 +221,16 @@ class MisesAJour(QObject):
         self.dispo = info
         log.info("Mise à jour : %s disponible.", info["version"])
         if self.noyau.reglage("maj_auto") or a_la_main:
-            self.installer_maintenant()
+            self.installer_maintenant(a_la_main)
         else:
             self._dire(f"Mise à jour {info['version']} dispo · Réglages → Système", 6.0)
 
     # ------------------------------------------------------------------ installer
-    def installer_maintenant(self):
+    def installer_maintenant(self, a_la_main=False):
         if self.dispo is None or self.occupe:
             return
         self.occupe = True
+        self._a_la_main = a_la_main
         info = self.dispo
         self._dire(f"Téléchargement de la mise à jour {info['version']}…")
 
@@ -251,8 +255,21 @@ class MisesAJour(QObject):
         except Exception:
             pass
         log.info("Mise à jour : %s installée, active au prochain redémarrage.", self.installee)
+        if getattr(self, "_a_la_main", False):
+            self._redemarrer_maintenant()       # bouton « Mettre à jour » : on redémarre tout de suite
+            return
         self._dire(f"Mise à jour {self.installee} prête · active au prochain redémarrage", 6.0)
         self._attente.start()
+
+    def _redemarrer_maintenant(self):
+        self._attente.stop()
+        self._dire(f"Mise à jour {self.installee} installée · Aura redémarre…", 3.0)
+        log.info("Mise à jour : redémarrage d'Aura (demandé).")
+
+        def go():
+            from reglages import redemarrer
+            redemarrer(self.noyau)
+        QTimer.singleShot(2500, go)
 
     def _redemarrer_si_absent(self):
         import windows_api as wa

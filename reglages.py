@@ -134,7 +134,7 @@ SECTIONS = [
         ("bascule", "stats_jeux", "Stats de jeu", "Compte ton temps par jeu (clic droit sur le dock)"),
         ("bascule", "mode_leger", "Mode léger", "Moins de mémoire (auto sur les PC à 8 Go)"),
         ("bascule", "maj_auto", "Mises à jour automatiques", "Installées en fond, actives au redémarrage"),
-        ("bouton", "maj_chercher", "Chercher une mise à jour", "Version actuelle : " + version_locale(), "Vérifier"),
+        ("bouton", "maj_chercher", "Mettre à jour Aura", "Version actuelle : " + version_locale() + " · télécharge, installe et redémarre", "Mettre à jour"),
         ("bascule", "cacher_en_plein_ecran", "Se cacher en plein écran", "Jeux, vidéos"),
         ("bouton", "config", "Fichier de réglages", "Pour les réglages avancés", "Ouvrir"),
         ("bouton", "redemarrer", "Redémarrer Aura", "", "Redémarrer"),
