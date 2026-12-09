@@ -65,6 +65,7 @@ MODULES = [
     ("remote", "Remote"),            # Aura Remote : télécommande sur le téléphone
     ("stats", "StatsJeux"),          # stats de jeu (temps par jeu, records)
     ("fps", "CompteurFPS"),          # FPS dans l'île en mode jeu (PresentMon, sans toucher au jeu)
+    ("rgb", "RGB"),                  # RGB synchro : iCUE + MSI suivent Aura
     ("explorateur", "Explorateur"),  # explorateur de fichiers en marbre (Win+E)
     ("reglages", "Reglages"),        # la fenêtre « Réglages d'Aura »
     ("quoi_de_neuf", "QuoiDeNeuf"),  # fenêtre « Quoi de neuf » après une mise à jour
@@ -128,6 +129,10 @@ REGLAGES_DEFAUT = {
     "explorateur_aura": True,        # Win+E ouvre l'explorateur Aura
     "explorateur_vue": "icones",     # icones / liste
     "fps": True,
+    "rgb": True,                     # RGB synchro (iCUE / MSI)
+    "rgb_musique": True,
+    "rgb_luminosite": 100,
+    "rgb_gpu_max": 83,
     "mode_jeu_auto": True,           # le mode jeu s'active tout seul quand un jeu passe en plein écran
     "quoi_de_neuf": True,                     # compteur de FPS dans l'île (mode jeu, PresentMon)
     "presentmon_chemin": "",

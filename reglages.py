@@ -37,6 +37,13 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 _noyau_reglages = None
 
 
+def _rgb_info(n):
+    r = _noyau_reglages.services.get("rgb") if _noyau_reglages is not None else None
+    if r is None or r.corsair is None:
+        return "Allume RGB synchro puis redémarre Aura"
+    return r.etat()[n]
+
+
 def _remote_info(quoi):
     r = _noyau_reglages.services.get("remote") if _noyau_reglages is not None else None
     if r is None:
@@ -122,6 +129,14 @@ SECTIONS = [
         ("texte", "discord_client_secret", "3. Client Secret", "« Reset Secret » puis copie-le ici", True),
         ("bouton", "discord_delier", "Délier Discord", "Oublie l'autorisation donnée à Aura", "Délier"),
     ]),
+    ("rgb", "Lumières RGB", "\uea80", [
+        ("bascule", "rgb", "RGB synchro", "Tes LED suivent Aura : musique, LIVE, mode jeu, notifs Discord"),
+        ("bascule", "rgb_musique", "Couleurs de la musique", "Les LED prennent les couleurs de la pochette"),
+        ("curseur", "rgb_luminosite", "Luminosité", "", 10, 100, 5, " %"),
+        ("curseur", "rgb_gpu_max", "Alerte GPU chaud (mode jeu)", "Orange au-dessus de", 70, 95, 1, " °C"),
+        ("bouton", "rgb_icue", "Corsair (iCUE)", lambda: _rgb_info(0), "Aide"),
+        ("bouton", "rgb_msi", "MSI (Mystic Light)", lambda: _rgb_info(1), "Activer MSI"),
+    ]),
     ("telephone", "Téléphone", "", [
         ("bascule", "remote_actif", "Aura Remote", "Ton téléphone devient la télécommande (même Wi-Fi)"),
         ("bouton", "remote_adresse", "Adresse à ouvrir sur le téléphone", lambda: _remote_info("adresse"), "Copier"),
@@ -142,7 +157,7 @@ SECTIONS = [
     ]),
 ]
 REDEMARRAGE = {"theme", "dynamic_island", "ile_touches_volume", "alt_tab_aura", "fenetres_aimantees",
-               "capture_aura", "capture_video", "mode_eco", "mode_leger", "stats_jeux", "accueil_profondeur", "explorateur_aura", "discord_ile", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
+               "capture_aura", "capture_video", "mode_eco", "mode_leger", "stats_jeux", "accueil_profondeur", "rgb", "explorateur_aura", "discord_ile", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
                "touche_windows_ouvre_aura", "volets_bords", "ile_notifications"}
 
 LARGEUR, HAUTEUR = 860, 580
@@ -312,7 +327,7 @@ class FenetreReglages(QWidget):
             glyphe(p, QRectF(z.x() + 8, z.y(), 26, z.height()), icone, titre[0], theme.encre(235 if actif else 160), 15)
             texte(p, QRectF(z.x() + 40, z.y(), z.width() - 44, z.height()), titre,
                   police(13, actif), theme.encre(240 if actif else 175))
-            y += 42
+            y += min(42, (HAUTEUR - 120) / len(SECTIONS))
 
         # titre de la section + bouton fermer
         titre = next(s[1] for s in SECTIONS if s[0] == self.section)
@@ -556,6 +571,14 @@ class FenetreReglages(QWidget):
                 os.startfile("https://discord.com/developers/applications")
             except Exception:
                 pass
+        elif nom == "rgb_icue":
+            try:
+                os.startfile("https://help.corsair.com/hc/fr-fr/articles/360048062271")
+            except Exception:
+                pass
+        elif nom == "rgb_msi":
+            import rgb
+            rgb.installer_msi()
         elif nom == "discord_delier":
             try:
                 os.remove(os.path.join(os.path.dirname(os.path.abspath(__file__)), "discord.json"))
