@@ -8,4 +8,3 @@ winrt-Windows.Storage.Streams
 winrt-Windows.Networking.Connectivity
 winrt-Windows.UI.Notifications
 winrt-Windows.UI.Notifications.Management
-cuesdk
