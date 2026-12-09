@@ -73,6 +73,9 @@ SECTIONS = [
         ("bascule", "bouton_tableau", "Bouton de l'accueil", "La grille à côté du logo"),
     ]),
     ("accueil", "Accueil", "", [
+        ("choix", "accueil_style", "Style de l'accueil", "",
+         [("dashboard", "Dashboard (tuiles)"), ("colonnes", "3 colonnes")]),
+        ("texte", "prenom", "Ton prénom", "Pour le « Bonsoir … » de l'accueil", False),
         ("bascule", "accueil_tous_les_ecrans", "Accueil sur tous les écrans", ""),
         ("choix", "moteur_recherche", "Moteur de recherche web", "",
          [("google", "Google"), ("bing", "Bing"), ("duckduckgo", "DuckDuckGo"), ("qwant", "Qwant")]),

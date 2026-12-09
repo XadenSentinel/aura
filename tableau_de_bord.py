@@ -1642,10 +1642,20 @@ class TableauDeBord(QObject):
         for ecran in list(self.fenetres):
             if ecran not in voulus:
                 self.fenetres.pop(ecran).close()
+        classe = Accueil
+        if (self.noyau.reglage("accueil_style") or "dashboard") == "dashboard":
+            try:
+                from accueil_dashboard import AccueilDashboard
+                classe = AccueilDashboard
+            except Exception as e:
+                log.warning("Accueil dashboard indisponible (%s) : accueil en colonnes.", e)
         for ecran in voulus:
             f = self.fenetres.get(ecran)
+            if f is not None and type(f) is not classe:          # le style a changé dans les Réglages
+                f.close()
+                f = None
             if f is None:
-                f = Accueil(self, ecran)
+                f = classe(self, ecran)
                 self.fenetres[ecran] = f
             f.installer()
 

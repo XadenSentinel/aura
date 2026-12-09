@@ -120,6 +120,8 @@ REGLAGES_DEFAUT = {
     "discord_client_id": "",
     "discord_client_secret": "",
     "stats_jeux": True,              # compter le temps de jeu
+    "accueil_style": "dashboard",    # dashboard (tuiles) / colonnes (l'ancien accueil)
+    "prenom": "",                    # « Bonsoir … » (vide = le prénom de Windows)
     "explorateur_aura": True,        # Win+E ouvre l'explorateur Aura
     "explorateur_vue": "icones",     # icones / liste
     "ecran_demarrage": True,         # marbre + perle pendant le chargement d'Aura
