@@ -1505,6 +1505,28 @@ def dernier_appui():
     return None
 
 
+class _CURSORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("flags", ctypes.c_uint), ("hCursor", ctypes.c_void_p),
+                ("ptScreenPos", _POINT)]
+
+
+def curseur_visible():
+    """False quand un jeu cache la souris (en pleine partie : viseur au centre, pas de flèche)."""
+    info = _CURSORINFO()
+    info.cbSize = ctypes.sizeof(_CURSORINFO)
+    if not user32.GetCursorInfo(ctypes.byref(info)):
+        return True
+    return bool(info.flags & 0x1)                 # CURSOR_SHOWING
+
+
+def traverser_souris(hwnd, oui):
+    """oui = la fenêtre laisse passer TOUS les clics / survols (comme si elle n'était pas là)."""
+    ex = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    nouveau = (ex | 0x20 | 0x80000) if oui else (ex & ~0x20)      # WS_EX_TRANSPARENT (+ WS_EX_LAYERED)
+    if nouveau != ex:
+        user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nouveau)
+
+
 def secondes_inactif():
     """Depuis combien de secondes personne n'a touché ni clavier ni souris."""
     t = dernier_appui()

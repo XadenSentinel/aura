@@ -141,6 +141,9 @@ class Ile(QWidget):
         self._fermer_plus_tard.timeout.connect(self._refermer)
         self._fin_reaction = QTimer(self, singleShot=True)
         self._fin_reaction.timeout.connect(self._reaction_finie)
+        self._garde_jeu = QTimer(self, interval=150)     # en partie : l'île devient « fantôme » pour la souris
+        self._garde_jeu.timeout.connect(self._verifier_jeu)
+        self._traversable = False
         self._tic = QTimer(self, interval=1000)
         self._tic.setTimerType(Qt.TimerType.CoarseTimer)
         self._tic.timeout.connect(self._tic_tac)
@@ -508,8 +511,34 @@ class Ile(QWidget):
         return pm
 
     # ================================================================== souris
+    # ------------------------------------------------------------------ jeu en plein écran
+    def regler_garde_jeu(self):
+        """Mode jeu + jeu en plein écran : on surveille si le jeu cache la souris (= tu es en pleine partie)."""
+        if self.mode_jeu and self.noyau.plein_ecran:
+            if not self._garde_jeu.isActive():
+                self._garde_jeu.start()
+            self._verifier_jeu()
+        else:
+            self._garde_jeu.stop()
+            self._rendre_traversable(False)
+
+    def _verifier_jeu(self):
+        self._rendre_traversable(not wa.curseur_visible())
+
+    def _rendre_traversable(self, oui):
+        if oui == self._traversable:
+            return
+        self._traversable = oui
+        wa.traverser_souris(int(self.winId()), oui)
+        if oui:
+            self._ouvrir_plus_tard.stop()
+            if self.vue == "ouverte":
+                self.aller("repos")
+
     def enterEvent(self, _e):
         self._fermer_plus_tard.stop()
+        if self._traversable:
+            return
         if self.vue != "ouverte":
             self._ouvrir_plus_tard.start()
 
@@ -1295,6 +1324,7 @@ class DynamicIsland:
         self.ile.update()
         if self.noyau.plein_ecran:          # un jeu est déjà en plein écran : on applique tout de suite
             self._plein_ecran(getattr(self.noyau, "ecran_plein", None) or True)
+        self.ile.regler_garde_jeu()
 
     def lire_stats(self):
         st = {}
@@ -1329,6 +1359,7 @@ class DynamicIsland:
             self.ile.placer()
             self.ile.show()
             wa.garder_au_dessus(int(self.ile.winId()))
+        self.ile.regler_garde_jeu()
         self._maj_fantomes()
 
     def arreter(self):
