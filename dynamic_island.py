@@ -52,12 +52,13 @@ ORANGE = QColor(255, 159, 10)      # micro (comme sur iPhone)
 VERT = QColor(48, 209, 88)         # caméra
 ROUGE = QColor(255, 69, 58)        # LIVE
 VIOLET = QColor(175, 130, 255)     # mode jeu
+BLURPLE = QColor(88, 101, 242)     # Discord
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_ILE = os.path.join(DOSSIER, "ile.json")
 
 ONGLETS = [("accueil", "", "A"), ("presse", "", "P"), ("depot", "", "D"),
-           ("stream", "", "S"), ("jeu", "", "J")]
+           ("stream", "", "S"), ("jeu", "", "J"), ("discord", "\ue7f6", "V")]
 GLYPHE_MICRO, GLYPHE_MICRO_COUPE = "", ""
 
 VK_VOLUME_MUET, VK_VOLUME_BAS, VK_VOLUME_HAUT = 0xAD, 0xAE, 0xAF
@@ -161,6 +162,16 @@ class Ile(QWidget):
         return self.module.obs
 
     @property
+    def discord(self):
+        return getattr(self.module, "discord", None)
+
+    def discord_change(self):
+        if self.vue == "repos":
+            self._animer()
+        else:
+            self.update()
+
+    @property
     def musique(self):
         s = self.systeme
         return getattr(s, "musique", None) if s is not None else None
@@ -205,6 +216,14 @@ class Ile(QWidget):
                 items.append((VERT, nom))
         if self.obs is not None and self.obs.live:
             items.append((ROUGE, "LIVE " + self.obs.duree_live()))
+        dc = self.discord
+        if dc is not None and dc.salon:
+            parle = dc.qui_parle()
+            if parle:
+                items.append((BLURPLE, ", ".join(parle[:2]) + (" +" if len(parle) > 2 else "")))
+            else:
+                n = len(dc.membres)
+                items.append((BLURPLE, ("Micro coupé · " if dc.micro_coupe else "") + f"{n} en vocal"))
         rec = self._video_en_cours()
         if rec is not None:
             items.append((ROUGE, "REC " + rec))
@@ -616,6 +635,9 @@ class Ile(QWidget):
             self.obs.basculer_micro()
         elif nom == "jeu_bascule":
             self.module.basculer_mode_jeu()
+        elif nom.startswith("discord_") and self.discord is not None:
+            {"discord_micro": self.discord.basculer_micro, "discord_casque": self.discord.basculer_casque,
+             "discord_quitter": self.discord.quitter_salon}.get(nom, lambda: None)()
         elif s is not None and nom in ("prec", "lecture", "suiv"):
             {"prec": s.precedent, "lecture": s.lecture_pause, "suiv": s.suivant}[nom]()
         elif s is not None and nom == "hp":
@@ -848,7 +870,8 @@ class Ile(QWidget):
     def _dessiner_ouverte(self, p, r):
         page = QRectF(r.left(), r.top(), r.width(), self.ZONE)
         {"accueil": self._page_accueil, "presse": self._page_presse, "depot": self._page_depot,
-         "stream": self._page_stream, "jeu": self._page_jeu}.get(self.page, self._page_accueil)(p, page)
+         "stream": self._page_stream, "jeu": self._page_jeu,
+         "discord": self._page_discord}.get(self.page, self._page_accueil)(p, page)
         y = r.top() + self.ZONE + 4                       # rangée d'onglets
         pas = 46
         x0 = r.center().x() - pas * (len(ONGLETS) - 1) / 2
@@ -866,6 +889,8 @@ class Ile(QWidget):
                 couleur = ROUGE
             if nom == "jeu" and self.mode_jeu:
                 couleur = VIOLET
+            if nom == "discord" and self.discord is not None and self.discord.salon:
+                couleur = BLURPLE
             glyphe(p, zone, code, secours, couleur, 15)
 
     def _dessiner_pochette(self, p, poch, rayon):
@@ -1073,6 +1098,72 @@ class Ile(QWidget):
             texte(p, QRectF(x + 90, yy, c.right() - pad - x - 90, 20), val, police(13, True), BLANC,
                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
+    def _page_discord(self, p, c):
+        pad = self.PAD + 4
+        dc = self.discord
+        if dc is None or not dc.connecte or not dc.salon:
+            titre = "Pas en vocal" if dc is not None and dc.connecte else "Discord n'est pas relié"
+            aide = "Rejoins un salon vocal : il s'affichera ici" if dc is not None and dc.connecte else \
+                (dc.message if dc is not None and dc.message else "Réglages d'Aura → Discord")
+            texte(p, QRectF(c.left() + pad, c.top() + 26, c.width() - 2 * pad, 22), titre, police(15, True), BLANC)
+            texte(p, QRectF(c.left() + pad, c.top() + 50, c.width() - 2 * pad, 18), aide, police(12.5), GRIS)
+            return
+        texte(p, QRectF(c.left() + pad, c.top() + 10, c.width() - 2 * pad - 130, 22), dc.salon["nom"],
+              police(14, True), BLANC)
+        # boutons micro / casque / quitter
+        x = c.right() - pad
+        for cle, code, secours, rouge in (("discord_quitter", "\ue778", "X", True),
+                                          ("discord_casque", "\ue7f6", "C", dc.casque_coupe),
+                                          ("discord_micro", GLYPHE_MICRO_COUPE if dc.micro_coupe else GLYPHE_MICRO, "M",
+                                           dc.micro_coupe)):
+            zone = QRectF(x - 34, c.top() + 6, 34, 30)
+            x -= 40
+            self.zones[cle] = zone
+            fond = QPainterPath()
+            fond.addRoundedRect(zone, 12, 12)
+            if cle == "discord_quitter":
+                p.fillPath(fond, QColor(255, 69, 58, 150 if self._survol == cle else 110))
+            else:
+                p.fillPath(fond, QColor(255, 69, 58, 110) if rouge else
+                           QColor(255, 255, 255, 40 if self._survol == cle else 22))
+            glyphe(p, zone, code, secours, BLANC, 14)
+        # les membres
+        membres = sorted(dc.membres.items(), key=lambda kv: (not kv[1]["parle"], kv[1]["nom"].lower()))
+        cote, pas = 40, 58
+        n = min(len(membres), int((c.width() - 2 * pad) // pas))
+        x0 = c.left() + pad
+        for k, (uid, m) in enumerate(membres[:n]):
+            case = QRectF(x0 + k * pas + (pas - cote) / 2, c.top() + 46, cote, cote)
+            if m["parle"]:
+                p.setPen(QPen(QColor(48, 209, 88), 2.4))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(case.adjusted(-3, -3, 3, 3))
+            forme = QPainterPath()
+            forme.addEllipse(case)
+            pm = dc.avatars.get(uid)
+            p.save()
+            p.setClipPath(forme)
+            if pm is not None:
+                p.drawPixmap(case, pm, QRectF(pm.rect()))
+            else:
+                p.fillPath(forme, BLURPLE)
+                texte(p, case, (m["nom"][:1] or "?").upper(), police(15, True), BLANC, Qt.AlignmentFlag.AlignCenter)
+            p.restore()
+            if m["muet"] or m["sourd"]:
+                rond = QRectF(case.right() - 13, case.bottom() - 13, 16, 16)
+                f = QPainterPath()
+                f.addEllipse(rond)
+                p.fillPath(f, ROUGE)
+                glyphe(p, rond, "\ue7f6" if m["sourd"] else GLYPHE_MICRO_COUPE, "x", BLANC, 8)
+            fm = QFontMetricsF(police(10.5))
+            p.setFont(police(10.5, m["parle"]))
+            p.setPen(BLANC if m["parle"] else GRIS)
+            p.drawText(QRectF(x0 + k * pas, case.bottom() + 5, pas, 16), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                       fm.elidedText(m["nom"], Qt.TextElideMode.ElideRight, pas - 4))
+        if len(membres) > n:
+            texte(p, QRectF(c.right() - pad - 40, c.top() + 56, 40, 20), f"+{len(membres) - n}", police(12, True), GRIS,
+                  Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
     # ------------------------------------------------------------------ petits dessins
     def _glyphe_lecture(self, p, nom, centre, en_lecture):
         p.setPen(Qt.PenStyle.NoPen)
@@ -1234,6 +1325,16 @@ class DynamicIsland:
         except Exception as e:
             log.info("Île : OBS indisponible (%s).", e)
             self.obs = None
+        self.discord = None
+        if self.noyau.reglage("discord_ile"):
+            try:
+                from discord_rpc import ClientDiscord
+                self.discord = ClientDiscord(self.noyau)
+                self.discord.change.connect(self.ile.discord_change)
+                self.discord.demarrer()
+            except Exception as e:
+                log.info("Île : Discord indisponible (%s).", e)
+                self.discord = None
         self.noyau.services["ile"] = self.ile
         self._diagnostic_glisser()
 
@@ -1367,6 +1468,8 @@ class DynamicIsland:
             self._guetteur.arreter()
         if self.obs is not None:
             self.obs.arreter()
+        if getattr(self, "discord", None) is not None:
+            self.discord.arreter()
         for f in self.fantomes.values():
             f.close()
         self.fantomes = {}

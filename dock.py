@@ -1151,6 +1151,8 @@ class FenetreDock(QWidget):
             texte = "Détacher du dock" if appli.epinglee else "Épingler au dock"
             actions[menu.addAction(texte)] = lambda: self.noyau.basculer_epingle(appli)
             menu.addSeparator()
+        if self.noyau.services.get("stats") is not None:
+            actions[menu.addAction("Stats de jeu")] = self.noyau.services["stats"].ouvrir
         actions[menu.addAction("Réglages d'Aura")] = self.noyau.ouvrir_reglages
         menu.addSeparator()
         actions[menu.addAction("Quitter Aura (remettre la barre Windows)")] = self.noyau.quitter
@@ -1754,6 +1756,7 @@ class Dock:
                             0x4E: lambda: QTimer.singleShot(0, lambda: self.ouvrir_panneau_ici("calendrier")),
                             0x51: lambda: QTimer.singleShot(0, self.ouvrir_tableau_ici),          # Win+Q
                             0x53: self._win_s,                                                     # Win+S / Win+Maj+S
+                            0x45: self._win_e,                                                     # Win+E → explorateur Aura
                             0x52: self._win_r,                                                     # Win+Maj+R (Win+R reste à Windows)
                             0x57: lambda: QTimer.singleShot(0, self.ouvrir_volet_ici),            # Win+W
                             0x44: lambda: QTimer.singleShot(0, self.montrer_accueil),             # Win+D
@@ -1778,6 +1781,11 @@ class Dock:
             self._service_plus_tard("capture", "commencer")
         else:
             QTimer.singleShot(0, self.ouvrir_tableau_ici)                                     # Win+S
+
+    def _win_e(self):
+        if self.noyau.services.get("explorateur") is None:
+            return False                                                                      # explorateur Windows
+        self._service_plus_tard("explorateur", "ouvrir")
 
     def _win_r(self):
         if not wa.touche_enfoncee(0x10) or self.noyau.services.get("video") is None:

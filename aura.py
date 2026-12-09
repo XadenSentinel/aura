@@ -62,6 +62,9 @@ MODULES = [
     ("video", "CaptureVideo"),       # captures vidéo (Win+Maj+R, ffmpeg)
     ("economiseur", "Economiseur"),  # économiseur d'écran marbre
     ("maj", "MisesAJour"),           # mises à jour automatiques (GitHub)
+    ("remote", "Remote"),            # Aura Remote : télécommande sur le téléphone
+    ("stats", "StatsJeux"),          # stats de jeu (temps par jeu, records)
+    ("explorateur", "Explorateur"),  # explorateur de fichiers en marbre (Win+E)
     ("reglages", "Reglages"),        # la fenêtre « Réglages d'Aura »
 ]
 
@@ -113,6 +116,15 @@ REGLAGES_DEFAUT = {
     "economiseur_minutes": 10,
     "maj_verifier": True,            # regarder s'il y a une nouvelle version (toutes les 6 h)
     "maj_auto": True,                # l'installer toute seule
+    "discord_ile": True,             # Discord dans l'île (appli Discord perso à créer, voir Réglages)
+    "discord_client_id": "",
+    "discord_client_secret": "",
+    "stats_jeux": True,              # compter le temps de jeu
+    "explorateur_aura": True,        # Win+E ouvre l'explorateur Aura
+    "explorateur_vue": "icones",     # icones / liste
+    "ecran_demarrage": True,         # marbre + perle pendant le chargement d'Aura
+    "remote_actif": False,           # Aura Remote (téléphone sur le même Wi-Fi)
+    "remote_port": 8765,
     "theme": "noir",                 # "noir" ou "blanc" (marbre) — redémarrer Aura après changement
     "moteur_recherche": "google",
     "mode_stream_auto": True,        # quand OBS passe LIVE : notifs coupées, presse-papiers masqué…
@@ -773,6 +785,13 @@ def main():
         noyau = Noyau(app, gardien)
         import theme
         theme.appliquer(noyau.reglage("theme"))          # marbre noir ou blanc (avant de dessiner quoi que ce soit)
+        ecran_demarrage = None
+        if noyau.reglage("ecran_demarrage"):
+            try:
+                from demarrage import EcranDemarrage
+                ecran_demarrage = EcranDemarrage(noyau.reglage("logo_aura") or "perle_blanche")
+            except Exception as e:
+                log.info("Écran de démarrage indisponible (%s).", e)
         gardien.demarrer()
         log.info("Gardien prêt (%.2f s)", time.perf_counter() - t0)
         noyau.demarrer()
@@ -804,6 +823,8 @@ def main():
         noyau.plein_ecran_change.connect(lambda e: e is not None and QTimer.singleShot(2000, alleger_memoire))
         log.info("Démarrage automatique avec Windows : %s", "activé" if actif else "désactivé")
         log.info("Aura est lancé ✨  (pour quitter : clic droit sur une icône → Quitter Aura)")
+        if ecran_demarrage is not None:
+            ecran_demarrage.finir()
         code = app.exec()
     except Exception:
         log.error("Aura a planté :\n%s", traceback.format_exc())

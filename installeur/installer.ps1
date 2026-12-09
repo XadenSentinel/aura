@@ -82,7 +82,7 @@ Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" -ErrorAction Silentl
     Where-Object { $_.CommandLine -like "*$cible\aura.py*" } |
     ForEach-Object { Info "Aura tourne déjà : je le ferme."; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force -Path $cible | Out-Null
-$garder = @("config.json", "tableau.json", "volets.json", "ile.json")
+$garder = @("config.json", "tableau.json", "volets.json", "ile.json", "remote.json", "stats_jeux.json", "discord.json")
 Get-ChildItem $source -File | ForEach-Object {
     $dest = Join-Path $cible $_.Name
     if (($garder -contains $_.Name) -and (Test-Path $dest)) { Info "$($_.Name) gardé (tes réglages)"; return }

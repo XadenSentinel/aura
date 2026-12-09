@@ -39,8 +39,8 @@ SAUVEGARDE = os.path.join(DOSSIER, "ancienne_version")
 
 # tes données : jamais écrasées
 GARDER = {"config.json", "config.sauvegarde.json", "tableau.json", "volets.json", "ile.json",
-          "etat_sauvegarde.json", "aura.log", "maj_faite.json"}
-EXTENSIONS = {".py", ".jpg", ".png", ".wav", ".txt", ".md", ".json", ".ico"}
+          "etat_sauvegarde.json", "aura.log", "maj_faite.json", "remote.json", "stats_jeux.json"}
+EXTENSIONS = {".py", ".jpg", ".png", ".wav", ".txt", ".md", ".json", ".ico", ".html"}
 
 
 def version_locale():

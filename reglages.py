@@ -34,6 +34,21 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 #   ("texte",   clé, titre, aide, secret)
 #   ("bouton",  action, titre, aide, texte_du_bouton)
 # Une clé dans REDEMARRAGE = il faut relancer Aura pour que ça prenne.
+_noyau_reglages = None
+
+
+def _remote_info(quoi):
+    r = _noyau_reglages.services.get("remote") if _noyau_reglages is not None else None
+    if r is None:
+        return "Redémarre Aura une fois"
+    if quoi == "adresse":
+        return r.adresse() + ("" if r.serveur is not None else "  (éteint)")
+    if quoi == "code":
+        return r.code if r.serveur is not None else "Allume Aura Remote d'abord"
+    n = len(r.jetons)
+    return f"{n} téléphone{'s' if n > 1 else ''} relié{'s' if n > 1 else ''}" if n else "Aucun"
+
+
 SECTIONS = [
     ("apparence", "Apparence", "", [
         ("choix", "theme", "Matière", "Le marbre de toute l'interface",
@@ -42,6 +57,7 @@ SECTIONS = [
          [("perle_blanche", "Perle blanche"), ("perle_noire", "Perle noire"), ("halo", "Halo")]),
         ("curseur", "taille_icones", "Taille des icônes du dock", "", 28, 48, 1, " px"),
         ("curseur", "grossissement", "Effet loupe au survol", "1 = pas de loupe", 1.0, 1.6, 0.05, "×"),
+        ("bascule", "ecran_demarrage", "Écran de démarrage", "Marbre et perle pendant qu'Aura se charge"),
         ("bascule", "economiseur", "Économiseur d'écran marbre", "Jamais pendant un jeu, une vidéo ou un live"),
         ("curseur", "economiseur_minutes", "Économiseur après", "", 1, 60, 1, " min"),
         ("bouton", "economiseur_voir", "Voir l'économiseur", "Bouge la souris pour le fermer", "Voir"),
@@ -91,10 +107,25 @@ SECTIONS = [
         ("curseur", "aimant_marge", "Écart entre fenêtres aimantées", "", 0, 24, 1, " px"),
         ("bascule", "capture_aura", "Capture d'écran Aura", "Win + Maj + S"),
         ("bascule", "capture_video", "Captures vidéo", "Win + Maj + R · encore une fois = stop · demande ffmpeg"),
+        ("bascule", "explorateur_aura", "Explorateur en marbre", "Win + E · sinon : l'Explorateur Windows"),
+    ]),
+    ("discord", "Discord", "", [
+        ("bascule", "discord_ile", "Discord dans l'île", "Qui parle, micro, casque, quitter le vocal"),
+        ("bouton", "discord_portail", "1. Crée ton appli Discord", "New Application → OAuth2 → Redirect : http://localhost", "Ouvrir"),
+        ("texte", "discord_client_id", "2. Client ID", "Onglet OAuth2 de ton appli", False),
+        ("texte", "discord_client_secret", "3. Client Secret", "« Reset Secret » puis copie-le ici", True),
+        ("bouton", "discord_delier", "Délier Discord", "Oublie l'autorisation donnée à Aura", "Délier"),
+    ]),
+    ("telephone", "Téléphone", "", [
+        ("bascule", "remote_actif", "Aura Remote", "Ton téléphone devient la télécommande (même Wi-Fi)"),
+        ("bouton", "remote_adresse", "Adresse à ouvrir sur le téléphone", lambda: _remote_info("adresse"), "Copier"),
+        ("bouton", "remote_code", "Code pour relier le téléphone", lambda: _remote_info("code"), "Nouveau"),
+        ("bouton", "remote_oublier", "Téléphones reliés", lambda: _remote_info("appareils"), "Oublier"),
     ]),
     ("systeme", "Système", "", [
         ("bascule", "lancer_au_demarrage", "Lancer Aura avec Windows", ""),
         ("bascule", "mode_eco", "Mode éco", "Aura passe toujours après tes jeux"),
+        ("bascule", "stats_jeux", "Stats de jeu", "Compte ton temps par jeu (clic droit sur le dock)"),
         ("bascule", "mode_leger", "Mode léger", "Moins de mémoire (auto sur les PC à 8 Go)"),
         ("bascule", "maj_auto", "Mises à jour automatiques", "Installées en fond, actives au redémarrage"),
         ("bouton", "maj_chercher", "Chercher une mise à jour", "Version actuelle : " + version_locale(), "Vérifier"),
@@ -105,7 +136,7 @@ SECTIONS = [
     ]),
 ]
 REDEMARRAGE = {"theme", "dynamic_island", "ile_touches_volume", "alt_tab_aura", "fenetres_aimantees",
-               "capture_aura", "capture_video", "mode_eco", "mode_leger", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
+               "capture_aura", "capture_video", "mode_eco", "mode_leger", "stats_jeux", "explorateur_aura", "discord_ile", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
                "touche_windows_ouvre_aura", "volets_bords", "ile_notifications"}
 
 LARGEUR, HAUTEUR = 860, 580
@@ -122,6 +153,8 @@ class FenetreReglages(QWidget):
         self.setWindowTitle("Réglages d'Aura")
         self.setMouseTracking(True)
         self.noyau = noyau
+        global _noyau_reglages
+        _noyau_reglages = noyau
         self.resize(LARGEUR, HAUTEUR)
         self.section = SECTIONS[0][0]
         self.zones = {}
@@ -159,7 +192,7 @@ class FenetreReglages(QWidget):
         if not self._valeurs:
             return
         a_ecrire, self._valeurs = dict(self._valeurs), {}
-        log.info("Réglages : %s", ", ".join(f"{k} = {v if k != 'obs_mot_de_passe' else '•••'}"
+        log.info("Réglages : %s", ", ".join(f"{k} = {v if k not in ('obs_mot_de_passe', 'discord_client_secret') else '•••'}"
                                             for k, v in a_ecrire.items()))
         self.noyau._ecrire_config(lambda cfg: cfg.setdefault("reglages", {}).update(a_ecrire))
 
@@ -321,6 +354,8 @@ class FenetreReglages(QWidget):
 
     def _dessiner_item(self, p, it, ligne):
         genre, cle, titre, aide = it[0], it[1], it[2], it[3]
+        if callable(aide):
+            aide = aide()
         largeur_ctrl = 250 if genre in ("choix", "curseur", "texte") else 110
         zt = QRectF(ligne.x(), ligne.y(), ligne.width() - largeur_ctrl - 20, ligne.height())
         if aide:
@@ -510,6 +545,26 @@ class FenetreReglages(QWidget):
             QTimer.singleShot(400, self._ecouter)
         elif nom == "config":
             self.noyau.ouvrir_config()
+        elif nom == "discord_portail":
+            try:
+                os.startfile("https://discord.com/developers/applications")
+            except Exception:
+                pass
+        elif nom == "discord_delier":
+            try:
+                os.remove(os.path.join(os.path.dirname(os.path.abspath(__file__)), "discord.json"))
+            except OSError:
+                pass
+        elif nom.startswith("remote_"):
+            r = self.noyau.services.get("remote")
+            if r is not None:
+                if nom == "remote_adresse":
+                    QGuiApplication.clipboard().setText(r.adresse())
+                elif nom == "remote_code":
+                    r.nouveau_code()
+                elif nom == "remote_oublier":
+                    r.oublier_tous()
+            self.update()
         elif nom == "maj_chercher":
             maj = self.noyau.services.get("maj")
             if maj is not None:

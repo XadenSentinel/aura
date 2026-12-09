@@ -1770,8 +1770,13 @@ class TableauDeBord(QObject):
             return
         for f in self.fenetres.values():
             f.recherche.clear()
+        chemin = self.bureau.fichiers[n]["chemin"]
+        exp = self.noyau.services.get("explorateur")
+        if exp is not None and os.path.isdir(chemin):
+            exp.ouvrir(chemin)                                      # dossier → explorateur Aura
+            return
         try:
-            os.startfile(self.bureau.fichiers[n]["chemin"])
+            os.startfile(chemin)
         except OSError as e:
             log.info("Bureau : ouverture impossible (%s).", e)
 
@@ -1806,7 +1811,11 @@ class TableauDeBord(QObject):
         if choix is ouvrir:
             self.ouvrir_fichier(n)
         elif choix is montrer:
-            subprocess.Popen(["explorer.exe", "/select,", f["chemin"]])
+            exp = self.noyau.services.get("explorateur")
+            if exp is not None:
+                exp.ouvrir(os.path.dirname(f["chemin"]))
+            else:
+                subprocess.Popen(["explorer.exe", "/select,", f["chemin"]])
         elif choix is copier:
             QGuiApplication.clipboard().setText(f["chemin"])
 

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Aura Remote</title>
+<style>
+  :root { --encre: rgba(245,245,247,.95); --doux: rgba(245,245,247,.55); --verre: rgba(255,255,255,.06);
+          --bord: rgba(255,255,255,.10); --rouge: #ff453a; --vert: #30d158; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0b0b0d; color: var(--encre);
+               font-family: -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif; }
+  #fond { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+                 background: linear-gradient(180deg, rgba(8,8,10,.25), rgba(8,8,10,.7)), url(/marbre.jpg) center/cover; }
+  main, #appairage { position: relative; z-index: 1; }
+  main { padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 96px); max-width: 560px; margin: 0 auto; }
+  h1 { font-weight: 250; font-size: 34px; margin: 6px 0 2px; letter-spacing: -.5px; }
+  .sous { color: var(--doux); font-size: 14px; margin-bottom: 18px; }
+  .carte { background: var(--verre); border: 1px solid var(--bord); border-radius: 22px; padding: 16px;
+           margin-bottom: 14px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .titre { font-size: 13px; color: var(--doux); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .page { display: none; } .page.on { display: block; }
+  .ligne { display: flex; align-items: center; gap: 12px; }
+  .pochette { width: 84px; height: 84px; border-radius: 16px; background: rgba(255,255,255,.08) center/cover; flex: none; }
+  .morceau b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .morceau span { color: var(--doux); font-size: 14px; }
+  .morceau { min-width: 0; flex: 1; }
+  .commandes { display: flex; justify-content: center; gap: 26px; margin: 18px 0 8px; }
+  .rond { width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--bord); background: var(--verre);
+          color: var(--encre); font-size: 22px; display: grid; place-items: center; }
+  .rond.gros { width: 72px; height: 72px; background: rgba(245,245,247,.92); color: #111; font-size: 26px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; background: transparent; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%;
+          background: #f5f5f7; margin-top: -9px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); }
+  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #f5f5f7; border: 0; }
+  .mix { display: grid; grid-template-columns: 1fr 46px; gap: 2px 10px; align-items: center; margin-bottom: 8px; }
+  .mix .nom { font-size: 15px; grid-column: 1 / 3; display: flex; justify-content: space-between; color: var(--encre); }
+  .mix .nom em { color: var(--doux); font-style: normal; font-size: 13px; }
+  .petit { height: 38px; border-radius: 12px; border: 1px solid var(--bord); background: var(--verre); color: var(--encre); font-size: 16px; }
+  .petit.coupe { color: var(--rouge); }
+  .grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .bouton { min-height: 58px; border-radius: 16px; border: 1px solid var(--bord); background: var(--verre);
+            color: var(--encre); font-size: 15px; font-weight: 500; padding: 10px; text-align: center; }
+  .bouton.actif { background: rgba(245,245,247,.92); color: #111; }
+  .bouton.rouge { color: var(--rouge); }
+  .jeux { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .jeu { background: none; border: 0; color: var(--encre); padding: 0; font-size: 12px; text-align: center; }
+  .jeu div { aspect-ratio: 1; border-radius: 18px; background: rgba(255,255,255,.08) center/cover; margin-bottom: 6px;
+             border: 1px solid var(--bord); }
+  .jeu span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .live.on { background: var(--rouge); color: #fff; } .live.off { background: var(--verre); color: var(--doux); }
+  .vide { color: var(--doux); font-size: 14px; text-align: center; padding: 18px 0; }
+  nav { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); max-width: 536px; margin: 0 auto;
+        display: flex; justify-content: space-around; padding: 8px; border-radius: 24px; border: 1px solid var(--bord);
+        background: rgba(20,20,24,.72); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
+  nav button { background: none; border: 0; color: var(--doux); font-size: 11px; display: flex; flex-direction: column;
+               align-items: center; gap: 3px; padding: 6px 10px; border-radius: 14px; }
+  nav button b { font-size: 20px; font-weight: 400; }
+  nav button.on { color: var(--encre); background: rgba(255,255,255,.08); }
+  #appairage { display: none; text-align: center; padding-top: 12vh; }
+  #appairage input { width: 220px; font-size: 34px; letter-spacing: 10px; text-align: center; padding: 12px; border-radius: 18px;
+                     border: 1px solid var(--bord); background: var(--verre); color: var(--encre); margin: 18px 0; }
+  .perle { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 14px;
+           background: radial-gradient(circle at 35% 30%, #fff, #d9d9de 45%, #9a9aa2 100%); box-shadow: 0 0 30px rgba(255,255,255,.25); }
+  #message { color: var(--doux); min-height: 20px; }
+  #hors { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%);
+          background: rgba(255,69,58,.9); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="fond"></div>
+<div id="hors">PC injoignable…</div>
+
+<section id="appairage">
+  <div class="perle"></div>
+  <h1>Aura Remote</h1>
+  <div class="sous">Tape le code affiché sur ton PC<br>(Réglages d'Aura → Téléphone)</div>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+  <div><button class="bouton actif" style="width:220px" onclick="appairer()">Relier</button></div>
+  <p id="message"></p>
+</section>
+
+<main id="appli" style="display:none">
+  <h1>Aura</h1>
+  <div class="sous" id="statut">Connecté à ton PC</div>
+
+  <div class="page on" id="p-musique">
+    <div class="carte">
+      <div class="titre">Musique</div>
+      <div class="ligne">
+        <div class="pochette" id="pochette"></div>
+        <div class="morceau"><b id="m-titre">Rien ne joue</b><span id="m-artiste">—</span></div>
+      </div>
+      <div class="commandes">
+        <button class="rond" onclick="agir({action:'precedent'})">⏮</button>
+        <button class="rond gros" id="m-lecture" onclick="agir({action:'lecture'})">▶</button>
+        <button class="rond" onclick="agir({action:'suivant'})">⏭</button>
+      </div>
+      <input type="range" id="m-volume" min="0" max="100" oninput="glisse(this)" onchange="agir({action:'volume_musique', v:this.value/100}); lache(this)">
+    </div>
+  </div>
+
+  <div class="page" id="p-son">
+    <div class="carte">
+      <div class="titre">Volume général</div>
+      <div class="mix"><div class="nom">PC <em id="v-txt"></em></div>
+        <input type="range" id="v-general" min="0" max="100" oninput="glisse(this)" onchange="agir({action:'volume', v:this.value/100}); lache(this)">
+        <button class="petit" id="v-muet" onclick="agir({action:'muet'})">🔈</button></div>
+    </div>
+    <div class="carte"><div class="titre">Par appli</div><div id="mixeur"></div></div>
+  </div>
+
+  <div class="page" id="p-stream">
+    <div class="carte">
+      <div class="ligne" style="justify-content:space-between;margin-bottom:12px">
+        <div class="titre" style="margin:0">OBS</div><span class="live off" id="o-live">hors ligne</span></div>
+      <div class="grille" id="scenes"></div>
+      <div style="margin-top:10px"><button class="bouton" style="width:100%" id="o-micro" onclick="agir({action:'micro'})">🎙 Micro</button></div>
+    </div>
+  </div>
+
+  <div class="page" id="p-jeux">
+    <div class="carte"><div class="titre">Jouer</div><div class="jeux" id="jeux"></div></div>
+  </div>
+
+  <div class="page" id="p-actions">
+    <div class="carte"><div class="titre">Actions</div>
+      <div class="grille">
+        <button class="bouton" id="a-capture" onclick="agir({action:'capture'}, 'Capture faite 📸')">📸 Capture</button>
+        <button class="bouton" id="a-video" onclick="agir({action:'video'})">⏺ Filmer l'écran</button>
+        <button class="bouton" id="a-jeu" onclick="agir({action:'mode_jeu'})">🎮 Mode jeu</button>
+        <button class="bouton rouge" onclick="if(confirm('Verrouiller le PC ?')) agir({action:'verrouiller'})">🔒 Verrouiller</button>
+      </div>
+    </div>
+    <div class="carte"><div class="titre">Ce téléphone</div>
+      <button class="bouton" style="width:100%" onclick="localStorage.removeItem('aura_jeton'); location.reload()">Délier ce téléphone</button></div>
+  </div>
+</main>
+
+<nav id="nav" style="display:none">
+  <button class="on" data-p="musique"><b>♫</b>Musique</button>
+  <button data-p="son"><b>◐</b>Son</button>
+  <button data-p="stream"><b>●</b>Stream</button>
+  <button data-p="jeux"><b>▶</b>Jeux</button>
+  <button data-p="actions"><b>✦</b>Actions</button>
+</nav>
+
+<script>
+"use strict";
+let jeton = localStorage.getItem("aura_jeton") || "";
+let etat = null, touche = new Set(), pochetteVue = null, jeuxVus = "", minuteur = null;
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(chemin, corps) {
+  const r = await fetch(chemin, corps === undefined ? {headers: {"X-Aura-Jeton": jeton}} :
+    {method: "POST", headers: {"X-Aura-Jeton": jeton, "Content-Type": "application/json"}, body: JSON.stringify(corps)});
+  if (r.status === 401) { montrerAppairage(); throw new Error("pas appairé"); }
+  return r;
+}
+
+function montrerAppairage() {
+  $("appli").style.display = "none"; $("nav").style.display = "none"; $("appairage").style.display = "block";
+  clearInterval(minuteur); minuteur = null;
+}
+
+async function appairer() {
+  $("message").textContent = "…";
+  try {
+    const r = await fetch("/api/appairer", {method: "POST", headers: {"Content-Type": "application/json"},
+                                           body: JSON.stringify({code: $("code").value})});
+    const d = await r.json();
+    if (d.jeton) { jeton = d.jeton; localStorage.setItem("aura_jeton", jeton); demarrer(); }
+    else $("message").textContent = d.erreur || "Raté";
+  } catch (e) { $("message").textContent = "PC injoignable"; }
+}
+
+async function agir(d, bulle) {
+  if (navigator.vibrate) navigator.vibrate(12);
+  try { await api("/api/action", d); if (bulle) $("statut").textContent = bulle; setTimeout(lire, 250); } catch (e) {}
+}
+
+function glisse(el) { touche.add(el.id); }
+function lache(el) { setTimeout(() => touche.delete(el.id), 1500); }
+
+function regler(id, v) { if (!touche.has(id) && v != null) $(id).value = Math.round(v * 100); }
+
+function afficher(e) {
+  etat = e;
+  const m = e.musique;
+  $("m-titre").textContent = m ? (m.titre || "Sans titre") : "Rien ne joue";
+  $("m-artiste").textContent = m ? (m.artiste || m.appli || "") : "—";
+  $("m-lecture").textContent = m && m.en_lecture ? "⏸" : "▶";
+  if (m && m.volume != null) regler("m-volume", m.volume);
+  const p = m && m.pochette;
+  if (p !== pochetteVue) {
+    pochetteVue = p;
+    if (p) fetch("/api/pochette", {headers: {"X-Aura-Jeton": jeton}}).then(r => r.ok ? r.blob() : null)
+      .then(b => { if (b) $("pochette").style.backgroundImage = `url(${URL.createObjectURL(b)})`; });
+    else $("pochette").style.backgroundImage = "";
+  }
+  if (e.volume) { regler("v-general", e.volume.niveau); $("v-txt").textContent = e.volume.muet ? "muet" : Math.round(e.volume.niveau * 100) + " %";
+                  $("v-muet").classList.toggle("coupe", e.volume.muet); $("v-muet").textContent = e.volume.muet ? "🔇" : "🔈"; }
+  // mixeur
+  const mx = $("mixeur");
+  if (!e.mixeur.length) mx.innerHTML = '<div class="vide">Aucune appli ne fait de son</div>';
+  else {
+    const cles = e.mixeur.map(a => a.cle).join("|");
+    if (mx.dataset.cles !== cles) {
+      mx.dataset.cles = cles;
+      mx.innerHTML = e.mixeur.map(a => `<div class="mix"><div class="nom">${esc(a.nom)} <em id="t-${esc(a.cle)}"></em></div>
+        <input type="range" min="0" max="100" id="r-${esc(a.cle)}" oninput="glisse(this)"
+          onchange="agir({action:'appli_volume', cle:'${esc(a.cle)}', v:this.value/100}); lache(this)">
+        <button class="petit" id="b-${esc(a.cle)}" onclick="agir({action:'appli_muet', cle:'${esc(a.cle)}'})">🔈</button></div>`).join("");
+    }
+    for (const a of e.mixeur) {
+      regler("r-" + a.cle, a.volume);
+      $("t-" + a.cle).textContent = a.muet ? "muet" : Math.round(a.volume * 100) + " %";
+      const b = $("b-" + a.cle); b.classList.toggle("coupe", a.muet); b.textContent = a.muet ? "🔇" : "🔈";
+    }
+  }
+  // OBS
+  const o = e.obs;
+  const live = $("o-live");
+  if (!o || !o.connecte) { live.className = "live off"; live.textContent = "OBS fermé"; $("scenes").innerHTML = '<div class="vide" style="grid-column:1/3">Lance OBS sur le PC</div>'; }
+  else {
+    live.className = "live " + (o.live ? "on" : "off"); live.textContent = o.live ? "● LIVE " + o.duree : "hors live";
+    $("scenes").innerHTML = o.scenes.map(s => `<button class="bouton ${s === o.scene ? "actif" : ""}" data-s="${esc(s)}">${esc(s)}</button>`).join("");
+    $("o-micro").style.display = o.micro ? "" : "none";
+    $("o-micro").textContent = o.micro_muet ? "🎙 Micro coupé" : "🎙 Micro ouvert";
+    $("o-micro").classList.toggle("rouge", o.micro_muet);
+  }
+  // jeux
+  const cle = e.jeux.map(j => j.i).join(",");
+  if (cle !== jeuxVus) {
+    jeuxVus = cle;
+    $("jeux").innerHTML = e.jeux.length ? e.jeux.map(j => `<button class="jeu" data-i="${j.i}"><div data-img="${j.i}"></div><span>${esc(j.nom)}</span></button>`).join("")
+                                        : '<div class="vide" style="grid-column:1/4">Aucun jeu trouvé</div>';
+    chargerJaquettes();
+  }
+  // actions
+  $("a-video").textContent = e.video ? "⏹ Stop · " + e.video : "⏺ Filmer l'écran";
+  $("a-video").classList.toggle("rouge", !!e.video);
+  $("a-video").style.display = e.video_dispo ? "" : "none";
+  $("a-capture").style.display = e.capture_dispo ? "" : "none";
+  $("a-jeu").classList.toggle("actif", e.mode_jeu);
+}
+
+async function chargerJaquettes() {
+  for (const div of document.querySelectorAll("[data-img]")) {
+    try {
+      const r = await api("/api/jaquette?i=" + div.dataset.img);
+      if (r.ok) div.style.backgroundImage = `url(${URL.createObjectURL(await r.blob())})`;
+    } catch (e) {}
+  }
+}
+
+async function lire() {
+  try {
+    const r = await api("/api/etat");
+    if (r.ok) { afficher(await r.json()); $("hors").style.display = "none"; }
+  } catch (e) { if (jeton) $("hors").style.display = "block"; }
+}
+
+function demarrer() {
+  $("appairage").style.display = "none"; $("appli").style.display = "block"; $("nav").style.display = "flex";
+  lire();
+  clearInterval(minuteur);
+  minuteur = setInterval(() => { if (document.visibilityState === "visible") lire(); }, 2000);
+}
+
+$("scenes").addEventListener("click", ev => { const b = ev.target.closest("[data-s]"); if (b) agir({action: "scene", nom: b.dataset.s}); });
+$("jeux").addEventListener("click", ev => { const b = ev.target.closest("[data-i]");
+  if (b && confirm("Lancer " + b.innerText.trim() + " ?")) agir({action: "jouer", i: +b.dataset.i}, "Jeu lancé 🎮"); });
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.p));
+}));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && jeton) lire(); });
+$("code").addEventListener("input", e => { if (e.target.value.length === 6) appairer(); });
+jeton ? demarrer() : montrerAppairage();
+const depart = document.querySelector(`nav button[data-p="${location.hash.slice(1)}"]`);
+if (depart) depart.click();
+</script>
+</body>
+</html>
