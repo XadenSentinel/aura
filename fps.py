@@ -65,6 +65,8 @@ class _Lecteur:
     def __init__(self, exe, pid, rappel_fin):
         self.fps = None
         self.erreur = None
+        self.somme = 0
+        self.n = 0
         self._fini = rappel_fin
         self._stop = False
         args = [exe, "--process_id", str(pid), "--output_stdout", "--no_console_stats",
@@ -110,6 +112,9 @@ class _Lecteur:
                 if maintenant - debut >= 1.0:
                     somme, n = max(fenetre.values(), key=lambda v: v[1])   # la swapchain principale
                     self.fps = round(1000.0 * n / somme) if somme > 0 else None
+                    if self.fps:
+                        self.somme += self.fps
+                        self.n += 1
                     fenetre.clear()
                     debut = maintenant
         except Exception as e:
@@ -137,6 +142,7 @@ class CompteurFPS(QObject):
         self.exe = None
         self.etat = "eteint"            # eteint / absent / droits / actif
         self._echecs = 0
+        self.cumul = {}                 # pid du jeu → [somme des FPS, nb de secondes] (pour le bilan)
         self._verif = QTimer(self, singleShot=True, interval=400)
         self._verif.timeout.connect(self.verifier)
         self._termine.connect(self._apres_fin)
@@ -193,6 +199,7 @@ class CompteurFPS(QObject):
     def _apres_fin(self, lecteur):
         if lecteur is not self.lecteur:
             return
+        self._garder(lecteur)
         self.lecteur = None
         if lecteur.erreur:
             self._echecs += 1
@@ -203,8 +210,24 @@ class CompteurFPS(QObject):
         else:
             self.etat = "eteint"
 
+    def _garder(self, lecteur):
+        c = self.cumul.setdefault(lecteur.pid_jeu, [0, 0])
+        c[0] += lecteur.somme
+        c[1] += lecteur.n
+        lecteur.somme = lecteur.n = 0
+
+    def moyenne(self, pid, oublier=False):
+        """FPS moyen d'un jeu depuis son lancement (None si pas mesuré)."""
+        somme, n = self.cumul.get(pid, [0, 0])
+        if self.lecteur is not None and self.lecteur.pid_jeu == pid:
+            somme, n = somme + self.lecteur.somme, n + self.lecteur.n
+        if oublier:
+            self.cumul.pop(pid, None)
+        return round(somme / n) if n >= 10 else None
+
     def _couper(self):
         if self.lecteur is not None:
+            self._garder(self.lecteur)
             self.lecteur.arreter()
             self.lecteur = None
         if self.etat == "actif":

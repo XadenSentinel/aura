@@ -90,6 +90,7 @@ SECTIONS = [
         ("bascule", "ile_reactions", "Réactions automatiques", "Nouveau morceau, volume, capture…"),
         ("bascule", "ile_notifications", "Notifications dans l'île", "Sinon : bulles en haut à droite"),
         ("bascule", "fps", "FPS en mode jeu", "Lus par PresentMon, sans toucher au jeu (anti-triche OK)"),
+        ("bascule", "mode_jeu_auto", "Mode jeu automatique", "S'active quand un jeu passe en plein écran"),
         ("bascule", "ile_touches_volume", "Touches volume du clavier", "Affiche le volume dans l'île"),
     ]),
     ("notifs", "Notifications", "", [

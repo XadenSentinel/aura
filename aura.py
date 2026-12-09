@@ -67,6 +67,7 @@ MODULES = [
     ("fps", "CompteurFPS"),          # FPS dans l'île en mode jeu (PresentMon, sans toucher au jeu)
     ("explorateur", "Explorateur"),  # explorateur de fichiers en marbre (Win+E)
     ("reglages", "Reglages"),        # la fenêtre « Réglages d'Aura »
+    ("quoi_de_neuf", "QuoiDeNeuf"),  # fenêtre « Quoi de neuf » après une mise à jour
 ]
 
 # Réglages par défaut (utilisés si config.json est absent ou incomplet)
@@ -125,7 +126,9 @@ REGLAGES_DEFAUT = {
     "prenom": "",                    # « Bonsoir … » (vide = le prénom de Windows)
     "explorateur_aura": True,        # Win+E ouvre l'explorateur Aura
     "explorateur_vue": "icones",     # icones / liste
-    "fps": True,                     # compteur de FPS dans l'île (mode jeu, PresentMon)
+    "fps": True,
+    "mode_jeu_auto": True,           # le mode jeu s'active tout seul quand un jeu passe en plein écran
+    "quoi_de_neuf": True,                     # compteur de FPS dans l'île (mode jeu, PresentMon)
     "presentmon_chemin": "",
     "ecran_demarrage": True,         # marbre + perle pendant le chargement d'Aura
     "remote_actif": False,           # Aura Remote (téléphone sur le même Wi-Fi)

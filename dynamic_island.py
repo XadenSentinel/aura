@@ -237,7 +237,8 @@ class Ile(QWidget):
         if t == "texte":
             w = QFontMetricsF(police(12.5, True)).horizontalAdvance(self.reaction.get("texte", "")) + 44
             return (min(460.0, max(200.0, w)), 38)
-        return {"musique": (340, 48), "volume": (280, 38), "notif": (390, 58), "capture": (330, 58)}.get(t, (280, 38))
+        return {"musique": (340, 48), "volume": (280, 38), "notif": (390, 58), "capture": (330, 58),
+                "bilan": (420, 78)}.get(t, (280, 38))
 
     def _cible(self):
         if self.vue == "ouverte":
@@ -861,6 +862,24 @@ class Ile(QWidget):
             texte(p, QRectF(tx, r.top() + 30, r.right() - 18 - tx, 18),
                   "Enregistrée · aussi dans le dépôt" if self.reaction.get("chemin") else "Copiée (pas enregistrée)",
                   police(12), GRIS)
+        elif t == "bilan":
+            b = self.reaction
+            texte(p, QRectF(r.left() + 22, r.top() + 10, r.width() - 44, 16), "FIN DE PARTIE",
+                  police(10, True), GRIS)
+            texte(p, QRectF(r.left() + 22, r.top() + 10, r.width() - 44, 16), b.get("jeu", ""),
+                  police(11.5, True), BLANC, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            cases = [(b.get("temps", "–"), "de jeu")]
+            if b.get("fps"):
+                cases.append((f"{b['fps']}", "FPS moyens"))
+            if b.get("temp") is not None:
+                cases.append((f"{b['temp']}°", "GPU max"))
+            pas = (r.width() - 44) / len(cases)
+            for k, (val, nom) in enumerate(cases):
+                x = r.left() + 22 + k * pas
+                if k:
+                    p.fillRect(QRectF(x - 1, r.top() + 36, 1, 30), QColor(255, 255, 255, 30))
+                texte(p, QRectF(x, r.top() + 32, pas, 24), val, police(17, True), BLANC, Qt.AlignmentFlag.AlignCenter)
+                texte(p, QRectF(x, r.top() + 55, pas, 15), nom, police(10.5), GRIS, Qt.AlignmentFlag.AlignCenter)
         else:
             texte(p, r, self.reaction.get("texte", ""), police(12.5, True), BLANC, Qt.AlignmentFlag.AlignCenter)
 
@@ -1417,6 +1436,11 @@ class DynamicIsland:
         return rappel
 
     # ------------------------------------------------------------------ mode jeu
+    def regler_mode_jeu(self, on):
+        """Active / coupe le mode jeu (utilisé par le mode jeu automatique)."""
+        if bool(self.noyau.mode_jeu) != bool(on):
+            self.basculer_mode_jeu()
+
     def basculer_mode_jeu(self):
         self.noyau.mode_jeu = not self.noyau.mode_jeu
         log.info("Mode jeu %s.", "activé" if self.noyau.mode_jeu else "désactivé")
@@ -1452,6 +1476,9 @@ class DynamicIsland:
         f = self.noyau.services.get("fps")
         st["fps"] = f.fps if f is not None else None
         st["fps_etat"] = f.etat if f is not None else None
+        s = self.noyau.services.get("stats")
+        if s is not None:
+            s.noter(st)                     # pour le bilan de fin de partie (GPU max…)
         return st
 
     def _plein_ecran(self, ecran):

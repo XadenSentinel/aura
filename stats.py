@@ -112,6 +112,7 @@ class StatsJeux:
         self.donnees = {"sessions": []}
         self.en_cours = {}                   # pid → {"jeu", "exe", "debut"}
         self.fenetre = None
+        self._auto = False                   # le mode jeu a été activé par nous (on le coupera)
         self._garde = QTimer(interval=30_000)
         self._garde.setTimerType(Qt.TimerType.VeryCoarseTimer)
         self._garde.timeout.connect(self._verifier_fins)
@@ -122,8 +123,23 @@ class StatsJeux:
         if not self.noyau.reglage("stats_jeux"):
             return
         self.noyau.services["stats"] = self
-        self.noyau.plein_ecran_change.connect(lambda _e: self._regarder())
+        self.noyau.plein_ecran_change.connect(self._plein_ecran)
         self.noyau.premier_plan_change.connect(lambda _h: self._regarder())
+
+    def _plein_ecran(self, ecran):
+        if ecran is not None:
+            self._regarder()
+        elif self.en_cours:                  # le jeu vient peut-être de se fermer : on vérifie vite
+            QTimer.singleShot(2500, self._verifier_fins)
+            QTimer.singleShot(8000, self._verifier_fins)
+
+    def noter(self, st):
+        """Appelé par l'île en mode jeu (toutes les ~2 s) : on garde le pic du GPU."""
+        t = st.get("temp")
+        if t is None:
+            return
+        for s in self.en_cours.values():
+            s["temp"] = max(s.get("temp") or 0, t)
 
     def arreter(self):
         for pid in list(self.en_cours):
@@ -183,6 +199,11 @@ class StatsJeux:
         jeu = nom_du_jeu(exe)
         self.en_cours[pid] = {"jeu": jeu, "exe": exe, "debut": time.time()}
         log.info("Stats : %s lancé (%s).", jeu, exe)
+        ile = self.noyau.services.get("ile")
+        if self.noyau.reglage("mode_jeu_auto") and ile is not None and not getattr(self.noyau, "mode_jeu", False):
+            log.info("Mode jeu automatique : %s.", jeu)
+            ile.module.regler_mode_jeu(True)
+            self._auto = True
         if not self._garde.isActive():
             self._garde.start()
 
@@ -197,15 +218,27 @@ class StatsJeux:
         s = self.en_cours.pop(pid, None)
         if s is None:
             return
+        ile = self.noyau.services.get("ile")
+        if self._auto and not self.en_cours:
+            self._auto = False
+            if ile is not None and getattr(self.noyau, "mode_jeu", False):
+                log.info("Mode jeu automatique : coupé (%s fermé).", s["jeu"])
+                ile.module.regler_mode_jeu(False)
+        f = self.noyau.services.get("fps")
+        fps = f.moyenne(pid, oublier=True) if f is not None else None
         duree = time.time() - s["debut"]
         if duree < 60:
             return
-        self.donnees["sessions"].append({"jeu": s["jeu"], "debut": int(s["debut"]), "duree": int(duree)})
+        session = {"jeu": s["jeu"], "debut": int(s["debut"]), "duree": int(duree)}
+        if fps:
+            session["fps"] = fps
+        if s.get("temp"):
+            session["temp"] = s["temp"]
+        self.donnees["sessions"].append(session)
         self._ecrire()
-        log.info("Stats : %s · %s.", s["jeu"], duree_txt(duree))
-        ile = self.noyau.services.get("ile")
+        log.info("Stats : %s · %s (FPS moyen %s, GPU max %s).", s["jeu"], duree_txt(duree), fps, s.get("temp"))
         if annoncer and ile is not None:
-            ile.reagir("texte", duree=5.0, texte=f"🎮 {s['jeu']} · {duree_txt(duree)} de jeu")
+            ile.reagir("bilan", duree=7.0, jeu=s["jeu"], temps=duree_txt(duree), fps=fps, temp=s.get("temp"))
         if self.fenetre is not None and self.fenetre.isVisible():
             self.fenetre.update()
 
@@ -232,6 +265,9 @@ class StatsJeux:
             j["n"] += 1
             j["dernier"] = max(j["dernier"], s["debut"] + s["duree"])
             j["record"] = max(j["record"], s["duree"])
+            if s.get("fps"):
+                j["fps_s"] = j.get("fps_s", 0) + s["fps"] * s["duree"]
+                j["fps_d"] = j.get("fps_d", 0) + s["duree"]
             if record is None or s["duree"] > record["duree"]:
                 record = s
             jours_joues.add(time.strftime("%Y-%m-%d", time.localtime(s["debut"])))
@@ -245,6 +281,8 @@ class StatsJeux:
         while time.strftime("%Y-%m-%d", time.localtime(t)) in jours_joues:
             serie += 1
             t -= 86400
+        for j in par_jeu.values():
+            j["fps"] = round(j.pop("fps_s") / j.pop("fps_d")) if j.get("fps_d") else None
         jeux = sorted(par_jeu.values(), key=lambda j: (j["semaine"], j["total"]), reverse=True)
         return {"jours": jours, "semaine": sum(jours), "total": sum(j["total"] for j in jeux),
                 "jeux": jeux, "record": record, "serie": serie, "aujourdhui": maint.tm_wday}
@@ -390,7 +428,8 @@ class FenetreStats(QWidget):
             texte(p, QRectF(liste.left() + 18, y, liste.width() - 150, 20), j["jeu"], police(14, True), theme.encre(238))
             dernier = time.strftime("%d/%m", time.localtime(j["dernier"])) if j["dernier"] else ""
             texte(p, QRectF(liste.left() + 18, y + 19, liste.width() - 150, 16),
-                  f"{j['n']} session{'s' if j['n'] > 1 else ''} · dernière le {dernier}", police(11), theme.encre(125))
+                  f"{j['n']} session{'s' if j['n'] > 1 else ''} · dernière le {dernier}"
+                  + (f" · {j['fps']} FPS moy." if j.get("fps") else ""), police(11), theme.encre(125))
             texte(p, QRectF(liste.right() - 160, y, 142, 20),
                   f"{duree_txt(j['semaine']) if j['semaine'] else '—'}  ·  {duree_txt(j['total'])}",
                   police(12.5), theme.encre(205), Qt.AlignmentFlag.AlignRight)
