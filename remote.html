@@ -59,7 +59,7 @@
   .live { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
   .live.on { background: var(--rouge); color: #fff; } .live.off { background: var(--verre); color: var(--doux); }
   .vide { color: var(--doux); font-size: 14px; text-align: center; padding: 18px 0; }
-  nav { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); max-width: 536px; margin: 0 auto;
+  nav { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); max-width: 536px; margin: 0 auto;
         display: flex; justify-content: space-around; padding: 8px; border-radius: 24px; border: 1px solid var(--bord);
         background: rgba(20,20,24,.72); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
   nav button { background: none; border: 0; color: var(--doux); font-size: 11px; display: flex; flex-direction: column;
@@ -81,7 +81,7 @@
   .fichier b { flex: 1; min-width: 0; font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fichier span { color: var(--doux); font-size: 13px; }
   .aide { color: var(--doux); font-size: 13.5px; line-height: 1.5; }
-  #hors { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%);
+  #hors { display: none; position: fixed; z-index: 11; pointer-events: none; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%);
           background: rgba(255,69,58,.9); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 13px; }
 </style>
 </head>
