@@ -63,6 +63,8 @@ class _Tuyau(asyncio.Protocol):
             if op == OP_PING:
                 self.ecrire(OP_PONG, msg)
             elif op == OP_CLOSE:
+                log.info("Discord : il ferme la connexion (%s %s).", msg.get("code"), msg.get("message"))
+                self.client.raison = msg.get("message") or ""
                 self.transport.close()
             else:
                 self.client._recu.emit(msg)
@@ -135,7 +137,13 @@ class ClientDiscord(QObject):
         if not self.configure():
             self.message = "Ajoute ton appli Discord dans Réglages → Discord"
             return
-        asyncio.run_coroutine_threadsafe(self._ouvrir(), self._boucle)
+        futur = asyncio.run_coroutine_threadsafe(self._ouvrir(), self._boucle)
+
+        def fini(f):
+            e = f.exception()
+            if e is not None:
+                log.warning("Discord : connexion impossible (%r).", e)
+        futur.add_done_callback(fini)
 
     async def _ouvrir(self):
         boucle = asyncio.get_running_loop()
@@ -145,8 +153,13 @@ class ClientDiscord(QObject):
             except (OSError, AttributeError, NotImplementedError):
                 continue
             self._tuyau = proto
+            if not getattr(self, "_dit_ouvert", False):
+                log.info("Discord : tuyau discord-ipc-%d ouvert, poignée de main (appli %s).", n, self._id())
+                self._dit_ouvert = True
             proto.ecrire(OP_HANDSHAKE, {"v": 1, "client_id": self._id()})
             return
+        if self.message != "Discord n'est pas ouvert":
+            log.info("Discord : aucun tuyau discord-ipc trouvé (Discord est fermé ?).")
         self.message = "Discord n'est pas ouvert"
 
     def _deconnecte(self):
@@ -157,7 +170,10 @@ class ClientDiscord(QObject):
         self.salon = None
         self.membres = {}
         self._attente = {}
-        self.message = "Discord n'est pas ouvert"
+        raison = getattr(self, "raison", "")
+        self.message = f"Discord refuse : {raison}" if raison else "Discord n'est pas ouvert"
+        self.raison = ""
+        self._dit_ouvert = False
         self.change.emit()
 
     # ------------------------------------------------------------------ envoi
@@ -190,6 +206,7 @@ class ClientDiscord(QObject):
             return
         if cmd == "DISPATCH":
             if evt == "READY":
+                log.info("Discord : prêt (connecté à l'appli Discord).")
                 jeton = self._lire_jeton()
                 if jeton.get("access_token") and jeton.get("expire", 0) > time.time() + 60:
                     self.envoyer("AUTHENTICATE", {"access_token": jeton["access_token"]}, suite=self._authentifie)
@@ -215,6 +232,7 @@ class ClientDiscord(QObject):
 
     # ------------------------------------------------------------------ autorisation
     def _autoriser(self):
+        log.info("Discord : je demande l'autorisation (fenêtre dans Discord).")
         self.message = "Accepte « Autoriser » dans la fenêtre Discord"
         self.change.emit()
         self.envoyer("AUTHORIZE", {"client_id": self._id(), "scopes": SCOPES}, suite=self._code_recu)

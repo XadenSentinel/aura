@@ -482,7 +482,8 @@ class Ile(QWidget):
             return
         element = None
         if mime.hasImage():
-            img = QImage(mime.imageData())
+            donnee = mime.imageData()
+            img = donnee.toImage() if hasattr(donnee, "toImage") else QImage(donnee) if donnee is not None else QImage()
             if not img.isNull():
                 element = ("image", img)
         elif mime.hasText():
