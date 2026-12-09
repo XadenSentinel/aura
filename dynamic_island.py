@@ -218,12 +218,8 @@ class Ile(QWidget):
             items.append((ROUGE, "LIVE " + self.obs.duree_live()))
         dc = self.discord
         if dc is not None and dc.salon:
-            parle = dc.qui_parle()
-            if parle:
-                items.append((BLURPLE, ", ".join(parle[:2]) + (" +" if len(parle) > 2 else "")))
-            else:
-                n = len(dc.membres)
-                items.append((BLURPLE, ("Micro coupé · " if dc.micro_coupe else "") + f"{n} en vocal"))
+            n = len(dc.membres)            # pas les noms de qui parle : ça bougeait sans arrêt
+            items.append((BLURPLE, ("Micro coupé · " if dc.micro_coupe else "") + f"{n} en vocal"))
         rec = self._video_en_cours()
         if rec is not None:
             items.append((ROUGE, "REC " + rec))
