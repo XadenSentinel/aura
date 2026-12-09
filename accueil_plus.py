@@ -58,6 +58,7 @@ class BureauFichiers(QObject):
         self.fichiers = []
         self._icones = {}
         self._fournisseur = None
+        self.leger = False                    # mode léger : pas de miniatures de photos (icônes simples)
         self._guetteur = QFileSystemWatcher(self)
         for d in self.dossiers:
             self._guetteur.addPath(d)
@@ -98,7 +99,7 @@ class BureauFichiers(QObject):
             return self._icones[cle]
         pm = None
         px = int(taille * dpr)
-        if os.path.splitext(chemin)[1].lower() in IMAGES:
+        if os.path.splitext(chemin)[1].lower() in IMAGES and not self.leger:
             lecteur = QImageReader(chemin)
             lecteur.setAutoTransform(True)
             s = lecteur.size()

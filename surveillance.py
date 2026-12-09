@@ -107,6 +107,7 @@ class Surveillance(QObject):
     mis_a_jour = Signal()
 
     INTERVALLE = 2.0
+    leger = False
 
     def __init__(self):
         super().__init__()
@@ -171,7 +172,7 @@ class Surveillance(QObject):
                 self.reseau = ((net.bytes_recv - self._avant_net[1]) / dt, (net.bytes_sent - self._avant_net[2]) / dt)
             self._avant_net = (maintenant, net.bytes_recv, net.bytes_sent)
             self._tour = getattr(self, "_tour", 0) + 1
-            if self._tour % 2 == 1 or not self.processus:     # gestionnaire de tâches : toutes les 4 s
+            if self._tour % (4 if self.leger else 2) == 1 or not self.processus:     # gestionnaire : 4 s (8 s en mode léger)
                 self.processus = self._lire_processus()
         else:
             self._cpu_ram_ctypes()

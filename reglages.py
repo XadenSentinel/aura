@@ -95,6 +95,7 @@ SECTIONS = [
     ("systeme", "Système", "", [
         ("bascule", "lancer_au_demarrage", "Lancer Aura avec Windows", ""),
         ("bascule", "mode_eco", "Mode éco", "Aura passe toujours après tes jeux"),
+        ("bascule", "mode_leger", "Mode léger", "Moins de mémoire (auto sur les PC à 8 Go)"),
         ("bascule", "maj_auto", "Mises à jour automatiques", "Installées en fond, actives au redémarrage"),
         ("bouton", "maj_chercher", "Chercher une mise à jour", "Version actuelle : " + version_locale(), "Vérifier"),
         ("bascule", "cacher_en_plein_ecran", "Se cacher en plein écran", "Jeux, vidéos"),
@@ -104,7 +105,7 @@ SECTIONS = [
     ]),
 ]
 REDEMARRAGE = {"theme", "dynamic_island", "ile_touches_volume", "alt_tab_aura", "fenetres_aimantees",
-               "capture_aura", "capture_video", "mode_eco", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
+               "capture_aura", "capture_video", "mode_eco", "mode_leger", "accueil_tous_les_ecrans", "dock_sur_tous_les_ecrans",
                "touche_windows_ouvre_aura", "volets_bords", "ile_notifications"}
 
 LARGEUR, HAUTEUR = 860, 580

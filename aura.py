@@ -118,6 +118,7 @@ REGLAGES_DEFAUT = {
     "mode_stream_auto": True,        # quand OBS passe LIVE : notifs coupées, presse-papiers masqué…
     "stream_couper_notifs": True,
     "stream_cacher_presse": True,
+    "mode_leger": False,             # True sur les petits PC (voir PETIT_PC)
     "fond_anime": False,              # le reflet qui glisse doucement sur l'accueil (coupé en jeu / sous les fenêtres)
     "accueil_vivant": True,          # météo + musique sous l'heure
     "accueil_bureau": True,          # onglet « Bureau » avec tes vrais fichiers
@@ -142,6 +143,7 @@ def _developper(chemin):
 
 # Sur un PC avec peu de mémoire (8 Go), ces réglages sont coupés par défaut (on peut les rallumer dans Réglages).
 PETIT_PC = {
+    "mode_leger": True,              # accueil en demi-résolution, pas de miniatures, mesures plus espacées
     "fond_anime": False,             # le reflet qui glisse sur l'accueil
     "accueil_tous_les_ecrans": False,
 }
@@ -798,6 +800,8 @@ def main():
         if noyau.reglage("mode_eco") is not False:
             mode_eco()
         QTimer.singleShot(20_000, alleger_memoire)          # une fois tout chargé : on rend la mémoire inutile
+        # un jeu passe en plein écran : Aura rend sa mémoire à Windows (utile sur les PC à 8 Go)
+        noyau.plein_ecran_change.connect(lambda e: e is not None and QTimer.singleShot(2000, alleger_memoire))
         log.info("Démarrage automatique avec Windows : %s", "activé" if actif else "désactivé")
         log.info("Aura est lancé ✨  (pour quitter : clic droit sur une icône → Quitter Aura)")
         code = app.exec()

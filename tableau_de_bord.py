@@ -35,7 +35,7 @@ import urllib.parse
 
 from PySide6.QtCore import (QEasingCurve, QObject, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal)
 from PySide6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QGuiApplication, QIcon, QLinearGradient, QPainter,
-                           QPainterPath, QPen, QPixmap, QRadialGradient, QRegion)
+                           QPainterPath, QPen, QImageReader, QPixmap, QRadialGradient, QRegion)
 from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QWidget
 
 import theme
@@ -528,6 +528,7 @@ class Accueil(QWidget):
         self._fond = None
         self._fondus = None
         self._scene = None
+        self._dpr_fond = 1.0
         self._sale = QRegion()
         self.k = 1.0
 
@@ -922,8 +923,10 @@ class Accueil(QWidget):
 
     # ------------------------------------------------------------------ dessin
     def _construire_fond(self):
-        """Marbre noir plein écran + voile + vignette : dessinés une seule fois puis gardés."""
-        dpr = self.devicePixelRatioF()
+        """Marbre noir plein écran + voile + vignette : dessinés une seule fois puis gardés.
+        Mode léger : gardé en demi-résolution (4× moins de mémoire, le marbre est flou de toute façon)."""
+        dpr = self.devicePixelRatioF() * (0.5 if self.gestion.noyau.reglage("mode_leger") else 1.0)
+        self._dpr_fond = dpr
         w, h = self.width(), self.height()
         pm = QPixmap(int(w * dpr), int(h * dpr))
         pm.setDevicePixelRatio(dpr)
@@ -1022,7 +1025,8 @@ class Accueil(QWidget):
     def _peindre_contenu(self, p, er, dpr):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawPixmap(er, self._fond, QRectF(er.left() * dpr, er.top() * dpr, er.width() * dpr, er.height() * dpr))
+        df = self._dpr_fond
+        p.drawPixmap(er, self._fond, QRectF(er.left() * df, er.top() * df, er.width() * df, er.height() * df))
         if er.intersects(self._col_gauche()):
             self._dessiner_heure(p)
             self._dessiner_categories(p)
@@ -1573,6 +1577,7 @@ class TableauDeBord(QObject):
         try:
             from surveillance import Surveillance
             self.surveillance = Surveillance()
+            self.surveillance.leger = bool(self.noyau.reglage("mode_leger"))
             self.surveillance.mis_a_jour.connect(self._mesures_recues, Qt.ConnectionType.QueuedConnection)
         except Exception as e:
             log.warning("Accueil : surveillance du PC indisponible (%s).", e)
@@ -1589,6 +1594,7 @@ class TableauDeBord(QObject):
         self.noyau.config_changee.connect(self._reconstruire)
         try:
             self.bureau = accueil_plus.BureauFichiers()
+            self.bureau.leger = bool(self.noyau.reglage("mode_leger"))
             self.bureau.change.connect(self.rafraichir)
         except Exception as e:
             log.info("Accueil : fichiers du Bureau indisponibles (%s).", e)
@@ -1610,6 +1616,10 @@ class TableauDeBord(QObject):
         if en_jeu:
             for f in self.fenetres.values():
                 f.animer(False)
+                # le jeu cache l'accueil : on rend sa mémoire (redessiné une fois au retour)
+                f._fond = None
+                f._scene = None
+                f._fondus = None
         if en_jeu and self.surveillance is not None:
             self.surveillance.activer(False)
 
@@ -1693,7 +1703,17 @@ class TableauDeBord(QObject):
             for nom in ("marbre_accueil.jpg", "marbre_noir.jpg"):
                 chemin = theme.fichier_marbre(nom)
                 if os.path.isfile(chemin):
-                    self._image_fond = QPixmap(chemin)
+                    # décodée directement à la taille utile (pas l'image 2880×1800 entière en mémoire)
+                    lecteur = QImageReader(chemin)
+                    taille = lecteur.size()
+                    k = 0.5 if self.noyau.reglage("mode_leger") else 1.0
+                    W = max((e.geometry().width() * e.devicePixelRatio() * k for e in QGuiApplication.screens()), default=1920)
+                    H = max((e.geometry().height() * e.devicePixelRatio() * k for e in QGuiApplication.screens()), default=1080)
+                    if taille.isValid() and taille.width() > 0:
+                        e = max(W / taille.width(), H / taille.height())
+                        if e < 1:
+                            lecteur.setScaledSize(QSize(max(1, int(taille.width() * e + 1)), max(1, int(taille.height() * e + 1))))
+                    self._image_fond = QPixmap.fromImage(lecteur.read())
                     break
             else:
                 self._image_fond = QPixmap()
