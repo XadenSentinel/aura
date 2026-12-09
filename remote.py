@@ -25,7 +25,7 @@ import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, Qt, Signal
 from PySide6.QtGui import QGuiApplication
@@ -36,6 +36,24 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER = os.path.join(DOSSIER, "remote.json")
 PAGE = os.path.join(DOSSIER, "remote.html")
 MARBRE = os.path.join(DOSSIER, "marbre_noir.jpg")
+TAILLE_MAX = 4 * 1024 ** 3                      # Aura Link : 4 Go par fichier au plus
+
+
+def dossier_link():
+    """Téléchargements\\Aura Link (créé au besoin) : là où arrivent les fichiers du téléphone."""
+    d = os.path.join(os.path.expanduser("~"), "Downloads", "Aura Link")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def nom_libre(dossier, nom):
+    nom = "".join(c for c in os.path.basename(nom) if c not in '<>:"/\\|?*' and ord(c) >= 32).strip(" .") or "fichier"
+    base, ext = os.path.splitext(nom)
+    chemin, n = os.path.join(dossier, nom), 2
+    while os.path.exists(chemin):
+        chemin = os.path.join(dossier, f"{base} ({n}){ext}")
+        n += 1
+    return chemin
 
 
 def ip_locale():
@@ -208,6 +226,45 @@ class Remote(QObject):
     def oublier_tous(self):
         self.jetons = {}
         self._ecrire()
+
+    # ------------------------------------------------------------------ Aura Link (fil Qt)
+    def link_recu(self, chemin):
+        ile = self.noyau.services.get("ile")
+        if ile is not None:
+            ile.ajouter_fichiers([chemin])
+            ile.reagir("texte", duree=4.0, texte=f"📱 {os.path.basename(chemin)[:40]} reçu de l'iPhone")
+        log.info("Aura Link : reçu %s", chemin)
+        return True
+
+    def link_texte(self, texte):
+        QGuiApplication.clipboard().setText(texte)
+        ile = self.noyau.services.get("ile")
+        if ile is not None:
+            ile.reagir("texte", duree=3.0, texte="📱 Texte de l'iPhone copié sur le PC")
+        return True
+
+    def link_presse(self):
+        return QGuiApplication.clipboard().text() or ""
+
+    def link_envoi(self):
+        ile = self.noyau.services.get("ile")
+        res = []
+        for i, c in enumerate(getattr(ile, "depot", []) or []):
+            if os.path.isfile(c):
+                res.append({"i": i, "nom": os.path.basename(c), "taille": os.path.getsize(c)})
+        return res
+
+    def link_chemin(self, i):
+        ile = self.noyau.services.get("ile")
+        dep = getattr(ile, "depot", []) or []
+        return dep[i] if 0 <= i < len(dep) and os.path.isfile(dep[i]) else None
+
+    def link_batterie(self, niveau, charge):
+        ile = self.noyau.services.get("ile")
+        if ile is not None:
+            etat = "en charge" if charge else ("batterie faible" if niveau <= 20 else "batterie")
+            ile.reagir("texte", duree=4.0, texte=f"📱 iPhone · {niveau} % · {etat}")
+        return True
 
     # ------------------------------------------------------------------ état (fil Qt)
     def _systeme(self):
@@ -413,11 +470,22 @@ class _Gestionnaire(BaseHTTPRequestHandler):
             except OSError:
                 self._envoyer(404, b"", "image/jpeg")
             return
+        if url.path == "/api/link/fichier":            # lien de téléchargement : le jeton est dans l'adresse
+            q = parse_qs(url.query)
+            if not self.remote.jeton_valide(q.get("j", [""])[0]):
+                self._envoyer(401, {"erreur": "pas appairé"})
+                return
+            self._telecharger(q)
+            return
         if not self._jeton_ok():
             return
         r = self.remote
         try:
-            if url.path == "/api/etat":
+            if url.path == "/api/link/presse":
+                self._envoyer(200, {"texte": r.pont.appeler(r.link_presse)})
+            elif url.path == "/api/link/envoi":
+                self._envoyer(200, r.pont.appeler(r.link_envoi))
+            elif url.path == "/api/etat":
                 self._envoyer(200, r.pont.appeler(r.etat))
             elif url.path == "/api/pochette":
                 img = r.pont.appeler(r.pochette)
@@ -435,11 +503,86 @@ class _Gestionnaire(BaseHTTPRequestHandler):
         except Exception as e:
             self._envoyer(503, {"erreur": str(e)})
 
+    def _telecharger(self, q):
+        try:
+            i = int(q.get("i", ["-1"])[0])
+        except ValueError:
+            i = -1
+        chemin = self.remote.pont.appeler(lambda: self.remote.link_chemin(i))
+        if not chemin:
+            self._envoyer(404, {"erreur": "fichier introuvable"})
+            return
+        taille = os.path.getsize(chemin)
+        nom = os.path.basename(chemin)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(taille))
+        self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(nom)}")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with open(chemin, "rb") as f:
+            while True:
+                bloc = f.read(1024 * 1024)
+                if not bloc:
+                    break
+                self.wfile.write(bloc)
+
+    def _recevoir_fichier(self):
+        """Aura Link : un fichier envoyé par le téléphone (corps brut, nom dans X-Nom)."""
+        try:
+            taille = int(self.headers.get("Content-Length", "-1"))
+        except ValueError:
+            taille = -1
+        if taille < 0 or taille > TAILLE_MAX:
+            self._envoyer(413, {"erreur": "fichier trop gros ou taille inconnue"})
+            return
+        brut = self.headers.get("X-Nom", "") or ""
+        try:
+            brut = brut.encode("latin-1").decode("utf-8")     # Raccourcis envoie l'UTF-8 tel quel
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+        nom = unquote(brut) or time.strftime("iPhone %Y-%m-%d %H.%M.%S")
+        premiers = self.rfile.peek(16)[:16] if hasattr(self.rfile, "peek") else b""
+        if not os.path.splitext(nom)[1]:                     # pas d'extension : on devine
+            for sig, ext in ((b"\xff\xd8", ".jpg"), (b"\x89PNG", ".png"), (b"%PDF", ".pdf"), (b"GIF8", ".gif")):
+                if premiers.startswith(sig):
+                    nom += ext
+                    break
+            else:
+                if premiers[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1"):
+                    nom += ".heic"
+                elif premiers[4:8] == b"ftyp":
+                    nom += ".mov" if premiers[8:10] == b"qt" else ".mp4"
+        chemin = nom_libre(dossier_link(), nom)
+        reste = taille
+        try:
+            with open(chemin + ".part", "wb") as f:
+                while reste > 0:
+                    bloc = self.rfile.read(min(reste, 1024 * 1024))
+                    if not bloc:
+                        raise IOError("envoi coupé")
+                    f.write(bloc)
+                    reste -= len(bloc)
+            os.replace(chemin + ".part", chemin)
+        except Exception as e:
+            try:
+                os.remove(chemin + ".part")
+            except OSError:
+                pass
+            self._envoyer(500, {"erreur": str(e)})
+            return
+        self.remote.pont.appeler(lambda: self.remote.link_recu(chemin))
+        self._envoyer(200, {"ok": True, "nom": os.path.basename(chemin)})
+
     def do_POST(self):
         if not self._autorise_reseau():
             return
+        if urlparse(self.path).path == "/api/link/fichier":
+            if self._jeton_ok():
+                self._recevoir_fichier()
+            return
         try:
-            n = min(int(self.headers.get("Content-Length", "0")), 4096)
+            n = min(int(self.headers.get("Content-Length", "0")), 16384)
             d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
             if not isinstance(d, dict):
                 raise ValueError
@@ -458,6 +601,21 @@ class _Gestionnaire(BaseHTTPRequestHandler):
                 self._envoyer(403, {"erreur": "mauvais code"})
             return
         if not self._jeton_ok():
+            return
+        if path == "/api/link/texte":
+            t = str(d.get("texte", ""))[:3000]
+            ok = bool(t) and r.pont.appeler(lambda: r.link_texte(t))
+            self._envoyer(200 if ok else 400, {"ok": bool(ok)})
+            return
+        if path == "/api/link/batterie":
+            try:
+                niveau = max(0, min(100, round(float(str(d.get("niveau", "")).replace(",", ".")) * (100 if float(str(d.get("niveau")).replace(",", ".")) <= 1 else 1))))
+            except (TypeError, ValueError):
+                self._envoyer(400, {"erreur": "niveau illisible"})
+                return
+            charge = str(d.get("charge", "")).lower() in ("1", "true", "oui", "vrai", "yes", "en charge", "charging")
+            r.pont.appeler(lambda: r.link_batterie(niveau, charge))
+            self._envoyer(200, {"ok": True})
             return
         if path == "/api/action":
             try:

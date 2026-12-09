@@ -61,7 +61,7 @@
         display: flex; justify-content: space-around; padding: 8px; border-radius: 24px; border: 1px solid var(--bord);
         background: rgba(20,20,24,.72); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
   nav button { background: none; border: 0; color: var(--doux); font-size: 11px; display: flex; flex-direction: column;
-               align-items: center; gap: 3px; padding: 6px 10px; border-radius: 14px; }
+               align-items: center; gap: 3px; padding: 6px 6px; border-radius: 14px; }
   nav button b { font-size: 20px; font-weight: 400; }
   nav button.on { color: var(--encre); background: rgba(255,255,255,.08); }
   #appairage { display: none; text-align: center; padding-top: 12vh; }
@@ -70,6 +70,15 @@
   .perle { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 14px;
            background: radial-gradient(circle at 35% 30%, #fff, #d9d9de 45%, #9a9aa2 100%); box-shadow: 0 0 30px rgba(255,255,255,.25); }
   #message { color: var(--doux); min-height: 20px; }
+  .barre { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 10px; display: none; }
+  .barre div { height: 100%; width: 0; background: #f5f5f7; transition: width .2s; }
+  textarea { width: 100%; min-height: 84px; border-radius: 14px; border: 1px solid var(--bord); background: rgba(0,0,0,.25);
+             color: var(--encre); font: 16px -apple-system, sans-serif; padding: 12px; resize: vertical; }
+  .fichier { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--bord); color: var(--encre); text-decoration: none; }
+  .fichier:first-child { border-top: 0; }
+  .fichier b { flex: 1; min-width: 0; font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fichier span { color: var(--doux); font-size: 13px; }
+  .aide { color: var(--doux); font-size: 13.5px; line-height: 1.5; }
   #hors { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%);
           background: rgba(255,69,58,.9); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 13px; }
 </style>
@@ -130,6 +139,32 @@
     <div class="carte"><div class="titre">Jouer</div><div class="jeux" id="jeux"></div></div>
   </div>
 
+  <div class="page" id="p-link">
+    <div class="carte"><div class="titre">iPhone → PC</div>
+      <label class="bouton actif" style="display:flex;align-items:center;justify-content:center;width:100%">
+        Envoyer des photos ou fichiers<input type="file" id="l-fichiers" multiple style="display:none"></label>
+      <div class="barre" id="l-barre"><div></div></div>
+      <p class="aide" id="l-etat">Ils arrivent dans Téléchargements › Aura Link et dans le dépôt de l'île.</p>
+    </div>
+    <div class="carte"><div class="titre">Presse-papiers</div>
+      <textarea id="l-texte" placeholder="Colle ou écris un texte…"></textarea>
+      <div class="grille" style="margin-top:10px">
+        <button class="bouton" onclick="envoyerTexte()">Copier sur le PC</button>
+        <button class="bouton" onclick="recupererTexte()">Prendre celui du PC</button>
+      </div>
+    </div>
+    <div class="carte"><div class="titre">PC → iPhone</div>
+      <div id="l-envoi"><div class="vide">Glisse un fichier sur l'île du PC : il apparaît ici.</div></div>
+    </div>
+    <div class="carte"><div class="titre">Raccourcis iPhone</div>
+      <p class="aide">Pour avoir « Envoyer à Aura » dans le menu Partager et la batterie dans l'île, crée les raccourcis avec cette adresse et cette clé :</p>
+      <div class="grille">
+        <button class="bouton" onclick="copier(location.origin, 'Adresse copiée')">Copier l'adresse</button>
+        <button class="bouton" onclick="copier(jeton, 'Clé copiée (garde-la pour toi)')">Copier la clé</button>
+      </div>
+    </div>
+  </div>
+
   <div class="page" id="p-actions">
     <div class="carte"><div class="titre">Actions</div>
       <div class="grille">
@@ -149,6 +184,7 @@
   <button data-p="son"><b>◐</b>Son</button>
   <button data-p="stream"><b>●</b>Stream</button>
   <button data-p="jeux"><b>▶</b>Jeux</button>
+  <button data-p="link"><b>⇄</b>Link</button>
   <button data-p="actions"><b>✦</b>Actions</button>
 </nav>
 
@@ -276,12 +312,58 @@ function demarrer() {
   minuteur = setInterval(() => { if (document.visibilityState === "visible") lire(); }, 2000);
 }
 
+// ---------------- Aura Link
+function taille(o) { return o > 1e9 ? (o / 1e9).toFixed(1) + " Go" : o > 1e6 ? (o / 1e6).toFixed(1) + " Mo" : Math.max(1, Math.round(o / 1e3)) + " Ko"; }
+async function copier(t, msg) { try { await navigator.clipboard.writeText(t); $("statut").textContent = msg; } catch (e) { prompt("Copie :", t); } }
+function envoyerUn(f) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/link/fichier");
+    x.setRequestHeader("X-Aura-Jeton", jeton);
+    x.setRequestHeader("X-Nom", encodeURIComponent(f.name));
+    x.upload.onprogress = e => { if (e.lengthComputable) $("l-barre").firstElementChild.style.width = (100 * e.loaded / e.total) + "%"; };
+    x.onload = () => x.status === 200 ? ok() : ko(new Error(x.status));
+    x.onerror = () => ko(new Error("réseau"));
+    x.send(f);
+  });
+}
+$("l-fichiers").addEventListener("change", async ev => {
+  const fs = [...ev.target.files]; ev.target.value = "";
+  if (!fs.length) return;
+  $("l-barre").style.display = "block";
+  let n = 0;
+  for (const f of fs) {
+    $("l-etat").textContent = `Envoi ${++n}/${fs.length} : ${f.name}`;
+    $("l-barre").firstElementChild.style.width = "0";
+    try { await envoyerUn(f); } catch (e) { $("l-etat").textContent = "Raté : " + f.name; $("l-barre").style.display = "none"; return; }
+  }
+  if (navigator.vibrate) navigator.vibrate(20);
+  $("l-etat").textContent = fs.length > 1 ? `${fs.length} fichiers envoyés au PC ✓` : `${fs[0].name} envoyé au PC ✓`;
+  setTimeout(() => { $("l-barre").style.display = "none"; }, 800);
+});
+async function envoyerTexte() {
+  const t = $("l-texte").value.trim(); if (!t) return;
+  try { const r = await api("/api/link/texte", {texte: t}); $("statut").textContent = r.ok ? "Copié sur le PC ✓" : "Raté"; } catch (e) {}
+}
+async function recupererTexte() {
+  try { const d = await (await api("/api/link/presse")).json(); $("l-texte").value = d.texte || "";
+        if (d.texte) copier(d.texte, "Presse-papiers du PC copié ✓"); else $("statut").textContent = "Rien de copié sur le PC"; } catch (e) {}
+}
+async function lireEnvoi() {
+  try {
+    const l = await (await api("/api/link/envoi")).json();
+    $("l-envoi").innerHTML = l.length ? l.map(f => `<a class="fichier" href="/api/link/fichier?i=${f.i}&j=${encodeURIComponent(jeton)}" download="${esc(f.nom)}"><b>${esc(f.nom)}</b><span>${taille(f.taille)}</span></a>`).join("")
+      : '<div class="vide">Glisse un fichier sur l\'île du PC : il apparaît ici.</div>';
+  } catch (e) {}
+}
+
 $("scenes").addEventListener("click", ev => { const b = ev.target.closest("[data-s]"); if (b) agir({action: "scene", nom: b.dataset.s}); });
 $("jeux").addEventListener("click", ev => { const b = ev.target.closest("[data-i]");
   if (b && confirm("Lancer " + b.innerText.trim() + " ?")) agir({action: "jouer", i: +b.dataset.i}, "Jeu lancé 🎮"); });
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.p));
+  if (b.dataset.p === "link") lireEnvoi();
 }));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && jeton) lire(); });
 $("code").addEventListener("input", e => { if (e.target.value.length === 6) appairer(); });
