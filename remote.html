@@ -175,7 +175,7 @@
       </div>
     </div>
     <div class="carte"><div class="titre">Ce téléphone</div>
-      <button class="bouton" style="width:100%" onclick="localStorage.removeItem('aura_jeton'); location.reload()">Délier ce téléphone</button></div>
+      <button class="bouton" style="width:100%" onclick="garderCle(''); location.reload()">Délier ce téléphone</button></div>
   </div>
 </main>
 
@@ -190,7 +190,22 @@
 
 <script>
 "use strict";
-let jeton = localStorage.getItem("aura_jeton") || "";
+// La clé est gardée à 3 endroits : Safari efface parfois le stockage (navigation privée,
+// cookies bloqués, icône d'écran d'accueil qui a son propre stockage). L'adresse (#j=…) survit à tout.
+function lireCle() {
+  let j = "";
+  try { j = localStorage.getItem("aura_jeton") || ""; } catch (e) {}
+  if (!j) { const m = location.hash.match(/[#&]j=([^&]+)/); if (m) j = decodeURIComponent(m[1]); }
+  if (!j) { const m = document.cookie.match(/(?:^|; )aura_jeton=([^;]+)/); if (m) j = decodeURIComponent(m[1]); }
+  return j;
+}
+function garderCle(j) {
+  try { if (j) localStorage.setItem("aura_jeton", j); else localStorage.removeItem("aura_jeton"); } catch (e) {}
+  document.cookie = "aura_jeton=" + (j ? encodeURIComponent(j) + "; max-age=31536000" : "; max-age=0") + "; path=/; SameSite=Strict";
+  history.replaceState(null, "", location.pathname + (j ? "#j=" + encodeURIComponent(j) : ""));
+}
+let jeton = lireCle();
+if (jeton) garderCle(jeton);
 let etat = null, touche = new Set(), pochetteVue = null, jeuxVus = "", minuteur = null;
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -213,7 +228,7 @@ async function appairer() {
     const r = await fetch("/api/appairer", {method: "POST", headers: {"Content-Type": "application/json"},
                                            body: JSON.stringify({code: $("code").value})});
     const d = await r.json();
-    if (d.jeton) { jeton = d.jeton; localStorage.setItem("aura_jeton", jeton); demarrer(); }
+    if (d.jeton) { jeton = d.jeton; garderCle(jeton); demarrer(); }
     else $("message").textContent = d.erreur || "Raté";
   } catch (e) { $("message").textContent = "PC injoignable"; }
 }
