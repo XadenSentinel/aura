@@ -31,7 +31,7 @@ log = logging.getLogger("aura")
 DEPOT = "XadenSentinel/aura"
 BRANCHE = "main"
 VERSION_EN_LIGNE = f"https://raw.githubusercontent.com/{DEPOT}/{BRANCHE}/version.txt"
-ZIP_EN_LIGNE = f"https://api.github.com/repos/{DEPOT}/zipball/{BRANCHE}"
+ZIP_EN_LIGNE = f"https://github.com/{DEPOT}/archive/refs/heads/{BRANCHE}.zip"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_VERSION = os.path.join(DOSSIER, "version.txt")
 FICHIER_FAITE = os.path.join(DOSSIER, "maj_faite.json")
@@ -95,7 +95,7 @@ def installer(info):
     os.makedirs(travail, exist_ok=True)
     archive = os.path.join(travail, "maj.zip")
     with open(archive, "wb") as f:
-        f.write(_telecharger(info["zip"], accept="application/octet-stream", limite=300 * 1024 * 1024))
+        f.write(_telecharger(info["zip"], accept="*/*", limite=300 * 1024 * 1024))
     with zipfile.ZipFile(archive) as z:
         z.extractall(os.path.join(travail, "x"))       # extractall ignore les chemins « ../ » et absolus
     source = _trouver_racine(os.path.join(travail, "x"))
