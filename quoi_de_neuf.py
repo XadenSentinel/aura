@@ -25,6 +25,11 @@ FICHIER_VU = os.path.join(DOSSIER, "version_vue.txt")
 
 # (icône Segoe Fluent, lettre de secours, titre, texte)
 NOUVEAUTES = {
+    "3.0.3": [
+        (chr(0xE945), "L", "Encore plus léger sur les petits PC",
+         "Sur les PC à 8 Go, Aura se réveille moins souvent, rend sa mémoire toutes les 5 min quand tu ne touches à rien, "
+         "et démarre plus vite (sans écran de démarrage ni bureau 3D)."),
+    ],
     "3.0.2": [
         (chr(0xE8EA), "L", "Télécommande iPhone réparée",
          "La page téléphone ne se fige plus : la barre du bas répond toujours, double appui pour lancer un jeu, "
