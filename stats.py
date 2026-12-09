@@ -41,7 +41,12 @@ PAS_JEUX = {"msedge.exe", "chrome.exe", "firefox.exe", "opera.exe", "brave.exe",
             "explorer.exe", "obs64.exe", "discord.exe", "spotify.exe", "code.exe", "applicationframehost.exe",
             "steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "riotclientservices.exe", "riotclientux.exe",
             "battle.net.exe", "eadesktop.exe", "medal.exe", "powerpnt.exe", "mstsc.exe", "python.exe", "pythonw.exe",
-            "unitycrashhandler64.exe", "crashreportclient.exe"}
+            "unitycrashhandler64.exe", "crashreportclient.exe", "riot client.exe", "riotclientuxrender.exe",
+            "riotclientcrashhandler.exe", "vgtray.exe", "upc.exe", "ubisoftconnect.exe", "overwolf.exe", "eabackgroundservice.exe",
+            "galaxyclient.exe", "rockstarlauncher.exe", "launcher.exe", "curseforge.exe", "medal.exe", "playnite.desktopapp.exe"}
+# des lanceurs déjà comptés par erreur dans d'anciennes stats : on ne les montre plus
+NOMS_LANCEURS = {"riot client", "client riot", "steam", "epic games launcher", "battle.net", "ubisoft connect", "ea",
+                 "ea app", "overwolf", "curseforge", "rockstar games launcher", "gog galaxy"}
 JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
 
 
@@ -220,6 +225,7 @@ class StatsJeux:
         par_jeu = {}
         record = None
         jours_joues = set()
+        sess = [s for s in sess if s["jeu"].casefold() not in NOMS_LANCEURS]
         for s in sess:
             j = par_jeu.setdefault(s["jeu"], {"jeu": s["jeu"], "total": 0, "semaine": 0, "dernier": 0, "record": 0, "n": 0})
             j["total"] += s["duree"]
