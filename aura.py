@@ -118,7 +118,7 @@ REGLAGES_DEFAUT = {
     "mode_stream_auto": True,        # quand OBS passe LIVE : notifs coupées, presse-papiers masqué…
     "stream_couper_notifs": True,
     "stream_cacher_presse": True,
-    "fond_anime": True,              # le reflet qui glisse doucement sur l'accueil (coupé en jeu / sous les fenêtres)
+    "fond_anime": False,              # le reflet qui glisse doucement sur l'accueil (coupé en jeu / sous les fenêtres)
     "accueil_vivant": True,          # météo + musique sous l'heure
     "accueil_bureau": True,          # onglet « Bureau » avec tes vrais fichiers
     "ville_meteo": "",               # vide = la ville choisie dans le volet météo
