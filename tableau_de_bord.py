@@ -1778,6 +1778,21 @@ class TableauDeBord(QObject):
             f.surveillance_maj()
 
     def _verifier_visibilite(self):
+        # Un jeu qui change la résolution (ou Windows qui change la mise à l'échelle) peut laisser
+        # l'accueil à l'ancienne taille : il déborde de l'écran. On le recale tout seul.
+        if not getattr(self.noyau, "plein_ecran", False):
+            for ecran, f in list(self.fenetres.items()):
+                try:
+                    cible = ecran.geometry().getRect()
+                    if f.geometry().getRect() != cible and getattr(f, "_recale_vers", None) != cible:
+                        f._recale_vers = cible              # une seule tentative par taille (pas de boucle)
+                        log.info("Accueil : taille de l'écran changée (%s → %s), je le recale.",
+                                 f.geometry().getRect(), ecran.geometry().getRect())
+                        f.installer()
+                    elif f.geometry().getRect() == cible:
+                        f._recale_vers = None
+                except RuntimeError:                 # écran débranché entre-temps
+                    pass
         visible = self.accueil_visible()
         anime = visible and bool(self.noyau.reglage("fond_anime")) and not getattr(self.noyau, "mode_jeu", False)
         for f in self.fenetres.values():
